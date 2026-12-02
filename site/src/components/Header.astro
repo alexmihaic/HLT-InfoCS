@@ -2,12 +2,13 @@
 import ThemeSelect from './ThemeSelect.astro';
 import Wordmark from './Wordmark.astro';
 
-type Page = 'home' | 'records' | 'organisms' | 'search' | 'changes' | 'sources' | 'methodology';
+type Page = 'home' | 'records' | 'municipalities' | 'organisms' | 'search' | 'changes' | 'sources' | 'methodology';
 interface Props { currentPage?: Page }
 const { currentPage } = Astro.props;
 const links: readonly { href: string; label: string; page: Page }[] = [
   { href: '/', label: 'Inicio', page: 'home' },
   { href: '/registros/', label: 'Actividad pública', page: 'records' },
+  { href: '/municipios/', label: 'Municipios', page: 'municipalities' },
   { href: '/organismos/', label: 'Administraciones', page: 'organisms' },
   { href: '/buscar/', label: 'Buscar', page: 'search' },
   { href: '/cambios/', label: 'Cambios observados', page: 'changes' },

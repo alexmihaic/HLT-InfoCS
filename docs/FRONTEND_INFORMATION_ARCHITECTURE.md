@@ -16,6 +16,14 @@ La portada da acceso por intención a /registros/, /organismos/, /cambios/ y /bu
 
 El contexto provincial y el directorio por literal BDNS nivel 2 no atribuyen un municipio beneficiario. En BOE se mantienen los roles derivados existentes con evidencia por registro. Sin nuevas rutas ni filtros territoriales globales. Las fichas actuales conservan su identidad y enlace oficial. Los estados de reutilización y los criterios de beta se rigen por los contratos vigentes. Los apartados siguientes documentan el corte histórico 09D.
 
+## H1.2 · Exploración municipal y búsqueda (M02 y M06)
+
+- `/municipios/` es el directorio de los 135 municipios del catálogo INE versionado en `config/entities/castellon.json`. Cada municipio tiene una ruta estática y canónica `/municipios/<código-INE>/`. El directorio y las fichas se pueden recorrer sin JavaScript.
+- El apartado municipal de actividad proyecta exclusivamente el rol de ayuntamiento convocante acreditado por el título oficial de BOE. Identifica la publicación, fuente, literal y código INE, y enlaza al original. Las menciones geográficas, el lugar de ejecución, la afectación territorial y las agrupaciones BDNS por nivel 2 quedan fuera de esta proyección. Las fichas sin vínculos ofrecen acceso a la actividad provincial y a cobertura.
+- `/buscar/?q=<consulta>&municipio=<código-INE>` combina un catálogo ligero de municipios y agrupaciones BDNS con el índice Pagefind de publicaciones. Mantiene las denominaciones acreditadas y normaliza la consulta a efectos de búsqueda. Los resultados por nombre exacto preceden a los parciales en cada grupo. Los códigos oficiales exactos reciben prioridad mediante el índice.
+- Elegir el contexto municipal requiere un código conocido y una acción explícita. Un código inválido o repetido bloquea la consulta hasta seleccionar un contexto válido o pedir una búsqueda provincial. La faceta municipal de Pagefind usa la misma proyección que las fichas municipales. No carga publicaciones si el municipio carece de vínculos.
+- Los siete parámetros de `/registros/` conservan su comportamiento. Los contratos de datos, las limitaciones de reutilización de BOP y OPEN-001 siguen vigentes.
+
 ## Rutas y navegación en 09D
 
 - `/`: últimas publicaciones disponibles, ordenadas por `publishedAt` y, si

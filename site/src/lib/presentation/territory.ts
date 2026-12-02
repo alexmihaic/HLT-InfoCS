@@ -1,4 +1,5 @@
 import type { FrontendRecord, FrontendTerritorialMatch } from '../data/types';
+import { INE_MUNICIPALITY } from './municipalityIdentity.ts';
 
 /**
  * Municipality derived by InfoCs from the exact territorial matches already
@@ -28,22 +29,31 @@ export interface DerivedMunicipality {
   readonly label: 'Municipio convocante' | 'Municipio relacionado';
 }
 
-const INE_MUNICIPALITY = /^12\d{3}$/;
 const ISSUER_PREFIX = /^(?:Resolución de \d{1,2} de [a-záéíóú]+ de \d{4}, del|Anuncio del|Edicto del) Ayuntamiento de /u;
 
 export function derivedMunicipality(record: Pick<FrontendRecord, 'sourceId' | 'title' | 'territorialMatches'>): DerivedMunicipality | null {
-  if (record.sourceId !== 'boe') return null;
-  const matches = (record.territorialMatches ?? []).filter(isReliableMunicipalityMatch);
-  const codes = new Set(matches.map((match) => match.entityCode));
-  if (codes.size !== 1) return null;
+  const matches = municipalityTitleMatches(record);
   const [match] = matches;
-  const convocante = matches.some((candidate) => isIssuingCouncil(record.title, candidate.matchedText));
+  if (!match) return null;
+  const convocante = matches.some(candidate => isIssuingCouncil(record.title, candidate.matchedText));
   return {
     code: match.entityCode,
     name: match.entityName,
     role: convocante ? 'convocante' : 'relacionado',
     label: convocante ? 'Municipio convocante' : 'Municipio relacionado',
   };
+}
+
+type TerritorialRecord = Pick<FrontendRecord, 'sourceId' | 'title' | 'territorialMatches'>;
+
+function municipalityTitleMatches(record: TerritorialRecord): readonly FrontendTerritorialMatch[] {
+  if (record.sourceId !== 'boe') return [];
+  const matches = (record.territorialMatches ?? []).filter(isReliableMunicipalityMatch);
+  return new Set(matches.map(match => match.entityCode)).size === 1 ? matches : [];
+}
+
+export function convokingMunicipalityMatch(record: TerritorialRecord): FrontendTerritorialMatch | undefined {
+  return municipalityTitleMatches(record).find(match => isIssuingCouncil(record.title, match.matchedText));
 }
 
 function isReliableMunicipalityMatch(match: FrontendTerritorialMatch): boolean {

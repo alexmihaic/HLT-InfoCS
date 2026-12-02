@@ -1,4 +1,6 @@
 import { searchExcerpt } from '../lib/presentation/searchContent';
+import { INE_MUNICIPALITY, municipalityPath, readMunicipalContext } from '../lib/presentation/municipalityIdentity';
+import { publicationCode, searchEntities, type SearchCatalog, type SearchEntity } from '../lib/presentation/searchIdentity';
 
 interface PagefindData {
   readonly url?: unknown;
@@ -11,9 +13,11 @@ interface PagefindResult {
 
 interface PagefindApi {
   options(options: { ranking: { metaWeights: { search_context: number } } }): Promise<void>;
-  search(query: string): Promise<{ results: readonly PagefindResult[] }>;
+  search(query: string | null, options?: { filters: Record<string, string> }): Promise<{ results: readonly PagefindResult[] }>;
 }
 
+const PAGE_SIZE = 20;
+const ENTITY_LIMIT = 10;
 const root = document.querySelector<HTMLElement>('[data-search-root]');
 
 if (root) {
@@ -30,6 +34,19 @@ if (root) {
     const resultList = results;
     let pagefindPromise: Promise<PagefindApi> | undefined;
     let requestNumber = 0;
+    const catalogText = root.querySelector('#search-catalog')?.textContent;
+    const catalog: SearchCatalog = catalogText ? JSON.parse(catalogText) : { entities: [], municipalActivity: {} };
+    const places = catalog.entities.flatMap(entity => entity.kind === 'municipio' && entity.code ? [{ ...entity, code: entity.code }] : []);
+    const municipalityInput = root.querySelector<HTMLInputElement>('#search-municipality-code');
+    const municipalitySelect = root.querySelector<HTMLSelectElement>('#search-municipality-select');
+    const context = root.querySelector<HTMLElement>('#search-context');
+    const contextNote = root.querySelector('#search-context-note');
+    const contextPlace = root.querySelector<HTMLAnchorElement>('#search-context-place');
+    const contextClear = root.querySelector<HTMLAnchorElement>('#search-context-clear');
+    const publicationTitle = root.querySelector<HTMLElement>('#search-publications-title');
+    const more = root.querySelector<HTMLButtonElement>('#search-more');
+    const scopeControls = root.querySelector<HTMLElement>('#search-scope');
+    if (scopeControls) scopeControls.hidden = false;
 
     function getPagefind(): Promise<PagefindApi> {
       pagefindPromise ??= (import(/* @vite-ignore */ new URL('/pagefind/pagefind.js', window.location.origin).href) as Promise<PagefindApi>)
@@ -90,7 +107,7 @@ if (root) {
       if (category) appendText(badges, 'span', 'category-badge', category);
       if (badges.childElementCount > 0) item.append(badges);
 
-      const heading = document.createElement('h2');
+      const heading = document.createElement('h3');
       const link = document.createElement('a');
       link.href = path;
       link.textContent = title;
@@ -154,16 +171,72 @@ if (root) {
       return item;
     }
 
+    function renderEntities(group: 'municipalities' | 'organizations', entities: readonly SearchEntity[]): void {
+      const section = root?.querySelector<HTMLElement>('#search-' + group);
+      const list = section?.querySelector('ul');
+      if (!section || !list) return;
+      list.replaceChildren();
+      for (const entity of entities.slice(0, ENTITY_LIMIT)) {
+        const href = entity.kind === 'municipio'
+          ? entity.code && INE_MUNICIPALITY.test(entity.code) ? municipalityPath(entity.code) : null
+          : /^\/organismos\/[a-z0-9-]+\/$/u.test(entity.href) ? entity.href : null;
+        if (!href) continue;
+        const row = appendText(list, 'li', '', '');
+        const link = document.createElement('a');
+        link.href = href;
+        link.textContent = entity.name;
+        row.append(link);
+        const detail = entity.kind === 'municipio' ? 'INE ' + entity.code : 'Agrupación BDNS · nivel 2';
+        appendText(row, 'span', 'count-note', detail);
+      }
+      section.hidden = list.childElementCount === 0;
+    }
+
     async function searchFromUrl(): Promise<void> {
       const currentRequest = ++requestNumber;
-      const query = new URLSearchParams(window.location.search).get('q')?.trim() ?? '';
+      const params = new URLSearchParams(window.location.search);
+      const query = params.get('q')?.trim() ?? '';
+      const selection = readMunicipalContext(params, places);
+      const municipality = selection.kind === 'municipality' ? selection.value : null;
+      const invalid = selection.kind === 'invalid';
       searchInput.value = query;
       resultList.replaceChildren();
+      if (publicationTitle) publicationTitle.hidden = true;
+      if (more) { more.hidden = true; more.onclick = null; }
+      if (municipalitySelect) municipalitySelect.value = municipality?.code ?? '';
+      if (municipalityInput) {
+        municipalityInput.value = municipality?.code ?? (invalid ? params.getAll('municipio').join(',') || 'inválido' : '');
+        municipalityInput.disabled = selection.kind === 'none';
+      }
+      if (context) context.hidden = selection.kind === 'none';
+      if (contextNote) contextNote.textContent = municipality ? 'Contexto municipal: ' + municipality.name
+        : invalid ? 'El código municipal de la URL no es válido. Elige un municipio o amplía la búsqueda.' : '';
+      if (contextPlace) {
+        contextPlace.hidden = !municipality;
+        if (municipality) contextPlace.href = municipalityPath(municipality.code);
+      }
+      if (contextClear) contextClear.href = '/buscar/' + (query ? '?' + new URLSearchParams({ q: query }) : '');
+      const exactCode = publicationCode(query);
+      const entities = selection.kind === 'none' && !exactCode ? searchEntities(catalog.entities, query) : [];
+      renderEntities('municipalities', entities.filter(entity => entity.kind === 'municipio'));
+      renderEntities('organizations', entities.filter(entity => entity.kind === 'organismo'));
 
-      if (!query) {
-        searchStatus.textContent = 'Introduce un término para buscar en las publicaciones oficiales.';
+      if (invalid) {
+        searchStatus.textContent = 'Contexto municipal no válido.';
+        emptyState.textContent = 'Selecciona un municipio del catálogo o elige buscar en toda la provincia.';
         emptyState.hidden = false;
-        emptyState.textContent = 'La búsqueda se realiza en las fichas públicas de registros.';
+        return;
+      }
+      if (municipality && !catalog.municipalActivity[municipality.code]) {
+        searchStatus.textContent = 'Sin publicaciones con vínculo municipal acreditado.';
+        emptyState.textContent = 'Consulta la cobertura del municipio o amplía la búsqueda a toda la provincia.';
+        emptyState.hidden = false;
+        return;
+      }
+      if (!query) {
+        searchStatus.textContent = 'Introduce un término de búsqueda.';
+        emptyState.hidden = false;
+        emptyState.textContent = 'Busca por nombre, título o código oficial.';
         return;
       }
 
@@ -172,19 +245,50 @@ if (root) {
 
       try {
         const pagefind = await getPagefind();
-        const search = await pagefind.search(query);
-        const data = await Promise.all(search.results.map((result) => result.data()));
+        const filters = municipality ? { municipality: municipality.code } : undefined;
+        const exact = exactCode ? await pagefind.search(null, { filters: { ...filters, official_code: exactCode } }) : null;
+        const search = exact?.results.length ? exact : await pagefind.search(query, filters ? { filters } : undefined);
         if (currentRequest !== requestNumber) return;
-
-        const items = data.map((item) => makeResult(item, query)).filter((item): item is HTMLLIElement => item !== null);
-        resultList.replaceChildren(...items);
-        if (items.length === 0) {
-          searchStatus.textContent = `No se encontraron resultados para «${query}».`;
-          emptyState.textContent = 'Prueba con otros términos presentes en las publicaciones.';
-          emptyState.hidden = false;
-        } else {
-          searchStatus.textContent = `${items.length} ${items.length === 1 ? 'resultado' : 'resultados'} para «${query}».`;
-          emptyState.hidden = true;
+        const size = search.results.length;
+        let offset = 0;
+        async function appendBatch(): Promise<void> {
+          const batch = search.results.slice(offset, offset + PAGE_SIZE);
+          const documents = await Promise.all(batch.map(result => result.data()));
+          if (currentRequest !== requestNumber) return;
+          offset += batch.length;
+          const items = documents.map(item => makeResult(item, query)).filter((item): item is HTMLLIElement => item !== null);
+          resultList.append(...items);
+          if (publicationTitle) publicationTitle.hidden = resultList.childElementCount === 0;
+          if (more) more.hidden = offset >= size;
+          if (resultList.childElementCount === 0) {
+            searchStatus.textContent = entities.length ? 'Se encontraron coincidencias en el directorio.'
+              : 'No se encontraron resultados para «' + query + '».';
+            emptyState.textContent = municipality ? 'Ninguna publicación vinculada coincide con la consulta. Puedes quitar el contexto para ampliar.'
+              : entities.length ? 'No se encontraron publicaciones para esta consulta.' : 'Prueba con otros términos presentes en las publicaciones.';
+            emptyState.hidden = false;
+          } else {
+            const n = resultList.childElementCount;
+            searchStatus.textContent = size > PAGE_SIZE ? 'Mostrando ' + n + ' de ' + size + ' publicaciones para «' + query + '».'
+              : n + (n === 1 ? ' publicación' : ' publicaciones') + ' para «' + query + '».';
+            emptyState.hidden = true;
+          }
+        }
+        await appendBatch();
+        if (more && currentRequest === requestNumber) {
+          more.onclick = async () => {
+            more.disabled = true;
+            const firstNewIndex = resultList.childElementCount;
+            try {
+              await appendBatch();
+              if (currentRequest === requestNumber) {
+                resultList.children.item(firstNewIndex)?.querySelector<HTMLAnchorElement>('h3 a')?.focus();
+              }
+            } catch {
+              if (currentRequest === requestNumber) searchStatus.textContent = 'No se pudieron cargar más publicaciones. Puedes volver a intentarlo.';
+            } finally {
+              more.disabled = false;
+            }
+          };
         }
       } catch {
         if (currentRequest !== requestNumber) return;

@@ -1,0 +1,37 @@
+---
+import { municipalities } from '../lib/data/municipalities';
+interface Props { id: string; current?: string; search?: boolean }
+const { id, current, search = false } = Astro.props;
+---
+<form class="municipality-select" action={search ? '/buscar/' : '/municipios/'} method="get" hidden data-municipality-selector={search ? 'search' : 'directory'}>
+  <label for={id}>{search ? 'Contexto municipal' : 'Elige un municipio'}</label>
+  <div class="municipality-select-controls">
+    <select id={id} name="municipio" class="search-input" required={!search}>
+      <option value="">{search ? 'Toda la provincia' : 'Selecciona un municipio'}</option>
+      {municipalities.map(item => <option value={item.code} selected={current === item.code}>{item.name}</option>)}
+    </select>
+
+    <button type="submit" class="search-submit">{search ? 'Aplicar' : 'Ir'}</button>
+  </div>
+</form>
+<script>
+  import { INE_MUNICIPALITY, municipalityPath } from '../lib/presentation/municipalityIdentity';
+
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-municipality-selector]')) {
+    form.hidden = false;
+    form.addEventListener('submit', event => {
+      const code = form.querySelector<HTMLSelectElement>('select[name="municipio"]')?.value ?? '';
+      const params = new URLSearchParams();
+      if (code && INE_MUNICIPALITY.test(code)) params.set('municipio', code);
+      if (form.dataset.municipalitySelector === 'search') {
+        const query = document.querySelector<HTMLInputElement>('#search-query')?.value.trim();
+        if (query) params.set('q', query);
+        event.preventDefault();
+        window.location.assign('/buscar/' + (params.size ? '?' + params : ''));
+      } else if (params.has('municipio')) {
+        event.preventDefault();
+        window.location.assign(municipalityPath(code));
+      }
+    });
+  }
+</script>

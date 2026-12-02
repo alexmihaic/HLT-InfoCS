@@ -2,6 +2,7 @@
 import '../styles/home.css';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import RecordList from '../components/RecordList.astro';
+import MunicipalitySelector from '../components/MunicipalitySelector.astro';
 import CoveragePanel from '../components/CoveragePanel.astro';
 import { loadPortalData } from '../lib/data';
 import { loadPortalStatus } from '../lib/data/status';
@@ -38,13 +39,18 @@ for (const record of data.records) {
       <h1 id="page-title">¿Qué han publicado las administraciones?</h1>
       <p class="lede">Consulta una selección de publicaciones oficiales y comprueba su origen.</p>
       <form action="/buscar/" method="get" role="search" class="civic-search">
-        <label for="home-search">Buscar en las publicaciones</label>
+        <label for="home-search">Buscar en InfoCs</label>
         <div class="civic-search-field">
-          <input id="home-search" name="q" type="search" placeholder="Título o código" />
+          <input id="home-search" name="q" type="search" placeholder="Municipio, organismo, título o código" />
           <button type="submit">Buscar</button>
         </div>
       </form>
     </div>
+    <section class="civic-municipality" aria-labelledby="explore-municipalities">
+      <h2 id="explore-municipalities">Explora tu municipio</h2>
+      <MunicipalitySelector id="home-municipality" />
+      <a class="text-link" href="/municipios/">Ver directorio de municipios <span aria-hidden="true">→</span></a>
+    </section>
     <div class="civic-coverage-summary">
       <p><strong>{data.records.length} {data.records.length === 1 ? 'publicación' : 'publicaciones'}</strong>
         {coverage.some(source => source.published) && <span> · {coverage.filter(source => source.published).map(source => source.name).join(' y ')}</span>}

@@ -4,6 +4,8 @@ import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import * as municipalIdentity from '../src/lib/presentation/municipalityIdentity.ts';
+import * as searchIdentity from '../src/lib/presentation/searchIdentity.ts';
 import { buildSearchDocument, searchExcerpt } from '../src/lib/presentation/searchContent.ts';
 
 test('record index uses an explicit search corpus, not the entire detail UI', async () => {
@@ -164,6 +166,8 @@ async function renderSearch({ query = 'ayuda', data = [], failure = false } = {}
     window: { location: { origin: 'https://example.test', search: `?q=${encodeURIComponent(query)}` }, addEventListener() {} },
     require: (path) => {
       if (path.includes('searchContent')) return { searchExcerpt };
+      if (path.includes('municipalityIdentity')) return municipalIdentity;
+      if (path.includes('searchIdentity')) return searchIdentity;
       if (failure) throw new Error('synthetic index unavailable');
       return {
         options: async (options) => { calls.push(['options', options]); },
@@ -203,7 +207,7 @@ test('actual controller handles absent metadata and rejects external/non-record 
     { meta: { ...meta, public_url: 'javascript:alert(1)' } }, { meta },
   ] });
   assert.equal(view.result.children.length, 1);
-  assert.equal(view.status, '1 resultado para «ayuda».');
+  assert.equal(view.status, '1 publicación para «ayuda».');
   assert.equal(view.result.textContent, 'Ayuda de prueba');
 });
 

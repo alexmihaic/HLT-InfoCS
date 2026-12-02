@@ -6,13 +6,14 @@ import Header from '../components/Header.astro';
 interface Props {
   title: string;
   description?: string;
-  currentPage?: 'home' | 'records' | 'organisms' | 'search' | 'changes' | 'sources' | 'methodology';
+  canonicalPath?: string;
+  currentPage?: 'home' | 'records' | 'municipalities' | 'organisms' | 'search' | 'changes' | 'sources' | 'methodology';
 }
 
 const {
   title,
   description = 'Actividad pública de Castellón a partir de fuentes oficiales.',
-  currentPage,
+  currentPage, canonicalPath,
 } = Astro.props;
 ---
 
@@ -22,6 +23,7 @@ const {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    {canonicalPath && <link rel="canonical" href={new URL(canonicalPath, Astro.site)} />}
     <title>{title} · InfoCs</title>
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#07111d" />
