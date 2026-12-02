@@ -1,0 +1,19 @@
+---
+import { resourceCheckDate, type OfficialChannel } from '../lib/presentation/officialResources';
+
+interface Props { channels: readonly OfficialChannel[] }
+const { channels } = Astro.props;
+const checked = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(resourceCheckDate));
+---
+<ul class="resource-channel-list">
+  {channels.map((channel) => (
+    <li>
+      <a class="resource-channel-name" href={channel.href}>{channel.label}</a>
+      <p>{channel.purpose}</p>
+      <p class="fact-note">
+        Contrastado el <time datetime={resourceCheckDate}>{checked}</time>
+        {channel.evidence && <> · <a href={channel.evidence}>Referencia oficial</a></>}
+      </p>
+    </li>
+  ))}
+</ul>
