@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import FollowControl from '../../components/FollowControl.astro';
+import { municipalityFeed } from '../../lib/presentation/followPaths';
 import MunicipalitySelector from '../../components/MunicipalitySelector.astro';
 import RecordList from '../../components/RecordList.astro';
 import { loadPortalData } from '../../lib/data';
@@ -40,8 +42,9 @@ export async function getStaticPaths() {
 
 const { municipality, records, sources, historyIds, reasons } = Astro.props;
 const searchPath = '/buscar/?municipio=' + municipality.code;
+const feed = municipalityFeed(municipality.code);
 ---
-<BaseLayout title={municipality.name} description="Publicaciones con un vínculo municipal acreditado en InfoCs." currentPage="municipalities" canonicalPath={municipalityPath(municipality.code)}>
+<BaseLayout title={municipality.name} description="Publicaciones con un vínculo municipal acreditado en InfoCs." currentPage="municipalities" canonicalPath={municipalityPath(municipality.code)} feeds={[{ href: feed, title: municipality.name }]}>
   <nav class="breadcrumbs" aria-label="Ruta de navegación">
     <a href="/municipios/">Municipios</a><span aria-hidden="true">/</span><span aria-current="page">{municipality.name}</span>
   </nav>
@@ -53,6 +56,7 @@ const searchPath = '/buscar/?municipio=' + municipality.code;
       <a class="text-link" href={searchPath}>Buscar en este municipio</a>
       <a class="text-link" href="/municipios/">Ver todos los municipios</a>
     </div>
+    <FollowControl kind="municipalities" identity={municipality.code} feed={feed} />
     <MunicipalitySelector id="municipality-detail-select" current={municipality.code} />
   </section>
   <section class="page-section" aria-labelledby="municipal-activity">

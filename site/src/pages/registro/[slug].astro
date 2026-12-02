@@ -1,6 +1,8 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import BDNSHumanReadableDetail from '../../components/BDNSHumanReadableDetail.astro';
+import FollowControl from '../../components/FollowControl.astro';
+import { recordFeed } from '../../lib/presentation/followPaths';
 import ChangeTimeline from '../../components/ChangeTimeline.astro';
 import InfoCsDerived from '../../components/InfoCsDerived.astro';
 import OfficialData from '../../components/OfficialData.astro';
@@ -40,7 +42,9 @@ const geographies = geographyLabels(record);
 const date = primaryDate(record);
 const checked = describeSystemTimestamp(record.lastCheckedAt);
 const timeline = timelineItems(events);
-const recordPath = `/registro/${encodeRecordId(record.id)}/`;
+const slug = encodeRecordId(record.id);
+const recordPath = `/registro/${slug}/`;
+const feed = recordFeed(slug);
 const authority = authorityPresentation(record);
 const detected = describeSystemTimestamp(record.detectedAt);
 const recipients = bdnsView?.beneficiaryTypes.items ?? [];
@@ -59,7 +63,7 @@ const searchDocument = buildSearchDocument({
 });
 ---
 
-<BaseLayout title={record.title} description={`Ficha pública de ${categoryLabel(record.category)} en InfoCs.`}>
+<BaseLayout title={record.title} description={`Ficha pública de ${categoryLabel(record.category)} en InfoCs.`} feeds={[{ href: feed, title: record.title } ]}>
   <article class="detail-page">
     <div class="visually-hidden" data-pagefind-ignore aria-hidden="true">
       <span data-pagefind-meta="kind">record</span>
@@ -98,6 +102,8 @@ const searchDocument = buildSearchDocument({
       {bdnsView?.officialTitleCoofficial && <p class="detail-subtitle"><span class="fact-label">{bdnsView.officialTitleCoofficial.label}: </span>{bdnsView.officialTitleCoofficial.value}</p>}
       {bdnsView?.callType && <p class="detail-call-type"><span class="fact-label">Tipo según BDNS:</span> {bdnsView.callType.value}</p>}
     </header>
+
+    <FollowControl kind="records" identity={slug} feed={feed} />
 
     <div class="detail-overview">
       <section class="key-facts detail-verification" aria-labelledby="publication-verification" data-pagefind-ignore>

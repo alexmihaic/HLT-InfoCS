@@ -1,0 +1,91 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { loadPortalData } from '../../lib/data';
+import { buildFollowCatalog } from '../../lib/presentation/followCatalog';
+import { FOLLOW_PAGE, INCORPORATIONS_FEED, UPDATES_FEED } from '../../lib/presentation/followPaths';
+
+const catalog = JSON.stringify(buildFollowCatalog(await loadPortalData())).replace(/</g, '\\u003c');
+---
+
+<BaseLayout title="Mi seguimiento" currentPage="following" canonicalPath={FOLLOW_PAGE}
+  description="Publicaciones y municipios que sigues en tu navegador."
+  feeds={[{ href: INCORPORATIONS_FEED, title: 'InfoCS · Incorporaciones' }, { href: UPDATES_FEED, title: 'InfoCS · Cambios observados' }]}>
+  <article class="following-page" data-follow-page>
+    <header class="page-intro">
+      <h1>Mi seguimiento</h1>
+      <p class="lede">Consulta las novedades de InfoCS y vuelve a las publicaciones y municipios que guardaste.</p>
+      <nav class="follow-actions" aria-label="En esta página" data-follow-personal hidden>
+        <a href="#novedades">Novedades</a><a href="#guardados">Guardados</a><a href="#cambios-seguidos">Cambios en lo que sigues</a><a href="#canales-rss">Canales RSS</a>
+      </nav>
+    </header>
+
+    <noscript><p class="fact-note">Activa JavaScript para consultar las preferencias de este navegador. El historial público y los canales RSS están disponibles.</p></noscript>
+    <p class="fact-note" data-follow-unavailable hidden>El navegador no permite guardar preferencias. Puedes consultar el historial público y los canales RSS normalmente.</p>
+    <section id="novedades" class="page-section follow-panel surface-panel" aria-labelledby="novedades-heading" data-follow-personal hidden>
+      <h2 id="novedades-heading">Novedades desde tu última visita</h2>
+      <p data-visit-status role="status"></p>
+      <div class="follow-actions">
+        <label><input type="checkbox" data-follow-only /> Solo lo que sigo</label>
+        <button type="button" class="follow-button" data-mark-visit>Marcar todas como vistas</button>
+        <a href="/cambios/">Ver historial público</a>
+      </div>
+      <div class="follow-grid">
+        <section>
+          <h3>Incorporaciones</h3>
+          <ol class="follow-list" data-event-list="create"></ol>
+          <button type="button" class="follow-button" data-follow-more="create" hidden>Más incorporaciones</button>
+        </section>
+        <section>
+          <h3>Actualizaciones observadas</h3>
+          <ol class="follow-list" data-event-list="update"></ol>
+          <button type="button" class="follow-button" data-follow-more="update" hidden>Más actualizaciones</button>
+        </section>
+      </div>
+    </section>
+
+    <section id="guardados" class="page-section follow-panel surface-panel" aria-labelledby="guardados-heading" data-follow-personal hidden>
+      <h2 id="guardados-heading" tabindex="-1">Guardados</h2>
+      <div class="follow-grid">
+        <section>
+          <h3>Publicaciones</h3>
+          <p>Guarda fichas desde <a href="/registros/">Actividad pública</a>.</p>
+          <ul class="follow-list" data-saved-list="records"></ul>
+        </section>
+        <section>
+          <h3>Municipios</h3>
+          <p>Elige dónde seguir publicaciones BOE con ayuntamiento convocante identificado en el <a href="/municipios/">directorio municipal</a>.</p>
+          <ul class="follow-list" data-saved-list="municipalities"></ul>
+        </section>
+      </div>
+    </section>
+
+    <section id="cambios-seguidos" class="page-section follow-panel surface-panel" aria-labelledby="cambios-seguidos-heading" data-follow-personal hidden>
+      <h2 id="cambios-seguidos-heading">Cambios en lo que sigues</h2>
+      <p>Actualizaciones observadas en tus publicaciones guardadas y en las vinculadas a los municipios que sigues.</p>
+      <ol class="follow-list" data-event-list="followed"></ol>
+      <button type="button" class="follow-button" data-follow-more="followed" hidden>Más cambios seguidos</button>
+    </section>
+
+    <section id="canales-rss" class="page-section follow-panel surface-panel" aria-labelledby="rss-heading">
+      <h2 id="rss-heading">Canales RSS</h2>
+      <p>Abre estos enlaces con tu lector RSS. Cada ficha y cada municipio tienen también un canal público propio. Las fechas indican cuándo InfoCS observó el evento.</p>
+      <div class="follow-actions">
+        <a href={INCORPORATIONS_FEED} type="application/rss+xml">Incorporaciones de la provincia</a>
+        <a href={UPDATES_FEED} type="application/rss+xml">Cambios observados en la provincia</a>
+      </div>
+    </section>
+
+    <section class="page-section follow-panel surface-panel" aria-labelledby="preferences-heading">
+      <h2 id="preferences-heading">Preferencias de este navegador</h2>
+      <p>Las preferencias se guardan en este navegador y perfil. Si cambias de dispositivo, navegas en privado o borras los datos del sitio, puedes perderlas. El portal no las envía.</p>
+      <p>La cobertura depende de las fuentes disponibles. Una incorporación o actualización en InfoCS describe una observación; consulta la ficha oficial para conocer el estado administrativo.</p>
+      <div class="follow-actions" data-follow-personal hidden>
+        <button type="button" class="follow-button" data-follow-export>Exportar JSON</button>
+        <label class="follow-file">Importar y combinar <input type="file" accept=".json,application/json" data-follow-import /></label>
+      </div>
+      <p class="fact-note" role="status" data-follow-message></p>
+    </section>
+    <script type="application/json" id="follow-catalog" is:inline set:html={catalog}></script>
+  </article>
+</BaseLayout>
+<script src="../../scripts/following.ts"></script>

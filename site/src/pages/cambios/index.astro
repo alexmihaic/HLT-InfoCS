@@ -4,22 +4,41 @@ import ChangeRecordEntry from '../../components/ChangeRecordEntry.astro';
 import EmptyState from '../../components/EmptyState.astro';
 import { loadPortalData } from '../../lib/data';
 import { changeItems } from '../../lib/presentation/changes';
+import { FOLLOW_PAGE, INCORPORATIONS_FEED, UPDATES_FEED } from '../../lib/presentation/followPaths';
 
 const data = await loadPortalData();
 const items = changeItems(data);
 ---
 
-<BaseLayout title="Cambios observados" description="Historial de cambios que InfoCs ha observado en publicaciones oficiales." currentPage="changes">
+<BaseLayout title="Cambios observados" description="Historial de cambios que InfoCs ha observado en publicaciones oficiales." currentPage="changes"
+  feeds={[{ href: INCORPORATIONS_FEED, title: 'InfoCS · Incorporaciones' }, { href: UPDATES_FEED, title: 'InfoCS · Cambios observados' }]}>
+  <article data-follow-changes>
   <section class="page-intro" aria-labelledby="page-title">
     <p class="eyebrow">Historial público</p>
     <h1 id="page-title">Cambios observados</h1>
     <p class="lede">Este historial registra cuándo InfoCs incorporó una publicación o detectó cambios en una comprobación posterior. No sustituye las fechas oficiales de cada fuente.</p>
   </section>
 
+  <div class="follow-actions follow-change-links">
+    <a href={FOLLOW_PAGE}>Mi seguimiento</a>
+    <a href={INCORPORATIONS_FEED} type="application/rss+xml">RSS de incorporaciones</a>
+    <a href={UPDATES_FEED} type="application/rss+xml">RSS de actualizaciones</a>
+  </div>
+  <div class="follow-panel surface-panel follow-change-controls" data-change-controls hidden>
+    <p data-visit-status role="status"></p>
+    <div class="follow-actions">
+      <label><input type="checkbox" data-change-only /> Solo desde mi última visita</label>
+      <button type="button" class="follow-button" data-mark-visit>Marcar todas como vistas</button>
+    </div>
+    <p class="fact-note" data-follow-message role="status"></p>
+  </div>
+  <p class="fact-note" data-change-empty hidden>No hay más eventos observados en el periodo de esta consulta.</p>
   <section aria-labelledby="change-list-title">
     <div class="section-heading"><div><p class="eyebrow">Más reciente primero</p><h2 id="change-list-title">Actividad de InfoCs</h2></div><p class="count-note">{items.length} {items.length === 1 ? 'evento registrado' : 'eventos registrados'}</p></div>
     {items.length > 0
       ? <ol class="change-list">{items.map((item) => <ChangeRecordEntry item={item} />)}</ol>
       : <EmptyState message="Todavía no hay eventos públicos de cambios. La ausencia de eventos no implica que una fuente haya eliminado una publicación." />}
   </section>
+  </article>
 </BaseLayout>
+<script src="../../scripts/following.ts"></script>
