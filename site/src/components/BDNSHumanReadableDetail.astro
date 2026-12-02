@@ -16,8 +16,6 @@ const { view, links } = Astro.props;
         {view.budget.currencyNotice && <p class="muted">{view.budget.currencyNotice}</p>}
       </dd>
     </div>}
-    {view.callType && <div><dt>{view.callType.label}</dt><dd>{view.callType.value}</dd></div>}
-    {view.receivedDate && <div><dt>{view.receivedDate.label}</dt><dd><time datetime={view.receivedDate.value}>{view.receivedDate.display}</time></dd></div>}
     {view.instruments.items.length > 0 && <div><dt>{view.instruments.label}</dt><dd><ul>{view.instruments.items.map((item) => <li>{item}</li>)}</ul></dd></div>}
   </dl>
 
@@ -31,25 +29,11 @@ const { view, links } = Astro.props;
     <p class="bdns-literal">{view.purpose.value}</p>
   </section>}
 
-  {(view.beneficiaryTypes.items.length > 0 || view.sectors.items.length > 0 || view.impactRegions.items.length > 0) && <section class="page-section" aria-labelledby="bdns-eligibility-title">
-    <h3 id="bdns-eligibility-title">Destinatarios y ámbito</h3>
+  {(view.sectors.items.length > 0 || view.impactRegions.items.length > 0) && <section class="page-section" aria-labelledby="bdns-eligibility-title">
+    <h3 id="bdns-eligibility-title">Sectores y ámbito</h3>
     <dl class="detail-grid">
-      {view.beneficiaryTypes.items.length > 0 && <div><dt>{view.beneficiaryTypes.label}</dt><dd><ul>{view.beneficiaryTypes.items.map((item) => <li>{item.label}{item.code !== undefined && <span class="muted" data-pagefind-ignore> · Código: {item.code}</span>}</li>)}</ul></dd></div>}
       {view.sectors.items.length > 0 && <div><dt>{view.sectors.label}</dt><dd><ul>{view.sectors.items.map((item) => <li>{item.label}{item.code !== undefined && <span class="muted" data-pagefind-ignore> · Código: {item.code}</span>}</li>)}</ul></dd></div>}
       {view.impactRegions.items.length > 0 && <div><dt>{view.impactRegions.label}</dt><dd><ul>{view.impactRegions.items.map((item) => <li>{item}</li>)}</ul></dd></div>}
-    </dl>
-  </section>}
-
-  {view.application && <section class="page-section" aria-labelledby="bdns-application-title">
-    <h3 id="bdns-application-title">Plazo de solicitud</h3>
-    <dl class="detail-grid">
-      {[view.application.start, view.application.end].map((boundary) => boundary && <div>
-        <dt>{boundary.label}</dt>
-        <dd>
-          {boundary.date && <p><span>Fecha: </span><time datetime={boundary.date.value}>{boundary.date.display}</time></p>}
-          {boundary.text && <p class="bdns-literal"><span>Texto de la fuente: </span>{boundary.text.value}</p>}
-        </dd>
-      </div>)}
     </dl>
   </section>}
 
