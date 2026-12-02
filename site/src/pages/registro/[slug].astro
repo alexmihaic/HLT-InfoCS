@@ -11,7 +11,7 @@ import TechnicalDetails from '../../components/TechnicalDetails.astro';
 import { encodeRecordId, loadPortalData } from '../../lib/data';
 import { describeSystemTimestamp, formatPortalDate } from '../../lib/presentation/dates';
 import { administrationLevelLabel, categoryLabel, sourceLabel } from '../../lib/presentation/labels';
-import { authorityPresentation, geographyLabels, isUppercaseTitle, officialDeadline, primaryDate, showsAdministrationLevel, timelineItems } from '../../lib/presentation/recordView';
+import { authorityPresentation, geographyLabels, isUppercaseTitle, primaryDate, showsAdministrationLevel, timelineItems } from '../../lib/presentation/recordView';
 import { buildBDNSRecordView } from '../../lib/presentation/bdnsRecordView';
 import { projectBDNSLinks } from '../../lib/data/bdnsLinks';
 import type { BDNSLinks } from '../../lib/data/bdnsLinks';
@@ -42,7 +42,9 @@ const checked = describeSystemTimestamp(record.lastCheckedAt);
 const timeline = timelineItems(events);
 const recordPath = `/registro/${encodeRecordId(record.id)}/`;
 const authority = authorityPresentation(record);
-const deadline = officialDeadline(record);
+const detected = describeSystemTimestamp(record.detectedAt);
+const recipients = bdnsView?.beneficiaryTypes.items ?? [];
+const application = bdnsView?.application;
 const municipality = derivedMunicipality(record);
 const municipalLink = municipalConvocation(record, municipalityByCode);
 const officialCodes = [...new Set([record.sourceId === 'boe' ? record.officialId : record.grant?.callId,
@@ -91,33 +93,76 @@ const searchDocument = buildSearchDocument({
 
     <header class="detail-header">
       <RecordMeta source={sourceLabel(record.sourceId, [source])} category={categoryLabel(record.category)} />
+      <p class="eyebrow detail-question">¿Qué se ha publicado?</p>
       <h1 class:list={{ 'is-uppercase': isUppercaseTitle(record.title) }}>{record.title}</h1>
       {bdnsView?.officialTitleCoofficial && <p class="detail-subtitle"><span class="fact-label">{bdnsView.officialTitleCoofficial.label}: </span>{bdnsView.officialTitleCoofficial.value}</p>}
+      {bdnsView?.callType && <p class="detail-call-type"><span class="fact-label">Tipo según BDNS:</span> {bdnsView.callType.value}</p>}
     </header>
 
-    <section class="key-facts" aria-label="Datos clave">
-      <dl class="key-facts-grid">
-        <div><dt>{date.label}</dt><dd><time datetime={date.value}>{date.display}</time></dd></div>
-        {deadline && <div><dt>{deadline.label}</dt><dd>{deadline.date && <time datetime={deadline.date.value}>{deadline.date.display}</time>}{deadline.date && deadline.text && <span> · </span>}{deadline.text && <span>{deadline.text}</span>}</dd></div>}
-        {bdnsView?.budget && <div><dt>{bdnsView.budget.label}</dt><dd><span class="money">{bdnsView.budget.displayValue}</span>{bdnsView.budget.currency && <span> {bdnsView.budget.currency}</span>}{bdnsView.budget.currencyNotice && <span class="fact-note">{bdnsView.budget.currencyNotice}</span>}</dd></div>}
-        {authority && <div class="key-facts-wide"><dt>{authority.label}</dt><dd>{authority.value}</dd></div>}
-      </dl>
-      <div class="key-facts-actions" data-pagefind-ignore>
-        <SourceLink href={record.sourceUrl} variant="primary" label={record.sourceId === 'bdns' ? 'Datos oficiales en BDNS (JSON de la API)' : record.sourceId === 'boe' ? 'Abrir publicación oficial en el BOE' : 'Abrir publicación oficial'} />
-        {record.sourceId === 'bdns' && <p class="fact-note">El enlace abre la respuesta en formato JSON de la API oficial de BDNS, no una ficha web.</p>}
-        <p class="record-check"><strong>Última comprobación de este registro por InfoCs</strong>
-          {checked.dateTime ? <time datetime={checked.dateTime}>{checked.text}</time> : checked.text}
-        </p>
-        {externalSearchHref && <ExternalSearchLink href={externalSearchHref} />}
-      </div>
+    <div class="detail-overview">
+      <section class="key-facts detail-verification" aria-labelledby="publication-verification" data-pagefind-ignore>
+        <h2 id="publication-verification">¿Dónde puedo comprobarlo?</h2>
+        <div class="key-facts-actions">
+          <SourceLink href={record.sourceUrl} variant="primary" label={record.sourceId === 'bdns' ? 'Abrir datos oficiales en la API de BDNS' : record.sourceId === 'boe' ? 'Abrir publicación oficial en el BOE' : 'Abrir publicación oficial'} />
+          <p class="record-check"><strong>Última comprobación de este registro por InfoCs</strong>
+            {checked.dateTime ? <time datetime={checked.dateTime}>{checked.text}</time> : checked.text}
+          </p>
+        </div>
+      </section>
+
+      {(authority || municipalLink || recipients.length > 0) && <div class="surface-panel detail-reading">
+        {(authority || municipalLink) && <section aria-labelledby="publication-authority">
+          <h2 id="publication-authority">¿Qué organismo figura?</h2>
+          <dl class="key-facts-grid">
+            {municipalLink && <div><dt>Ayuntamiento convocante</dt><dd>{municipalLink.evidenceLiteral}<p class="fact-note">Según el título oficial de la publicación en el BOE.</p></dd></div>}
+            {authority && <div><dt>{record.sourceId === 'bdns' ? 'Organismo registrado en BDNS' : authority.label}</dt><dd>{authority.value}</dd></div>}
+          </dl>
+        </section>}
+        {recipients.length > 0 && <section aria-labelledby="publication-recipients">
+          <h2 id="publication-recipients">¿A quién se dirige según la fuente?</h2>
+          <ul class="detail-recipients">
+            {recipients.map((item) => <li>{item.label}{item.code !== undefined && <span class="muted" data-pagefind-ignore> · Código: {item.code}</span>}</li>)}
+          </ul>
+          <p class="fact-note">Tipos de destinatarios comunicados por BDNS. Comprueba los requisitos concretos en la fuente oficial.</p>
+        </section>}
+      </div>}
+    </div>
+
+    <nav class="detail-jumps" aria-label="En esta ficha" data-pagefind-ignore>
+      <a href="#publication-dates">Fechas</a>
+      <a href="#publication-source-data">Datos oficiales</a>
+      <a href="#history-title">Historial</a>
+      <a href="#source-panel-title">Procedencia</a>
+    </nav>
+
+    <section class="surface-panel detail-dates" aria-labelledby="publication-dates">
+      <h2 id="publication-dates">¿Qué fechas comunica?</h2>
+      {(record.publishedAt || record.eventAt || bdnsView?.receivedDate) && <dl class="key-facts-grid">
+        {record.publishedAt && <div><dt>Publicación</dt><dd><time datetime={record.publishedAt}>{formatPortalDate(record.publishedAt)}</time></dd></div>}
+        {record.eventAt && <div><dt>Fecha del acto</dt><dd><time datetime={record.eventAt}>{formatPortalDate(record.eventAt)}</time></dd></div>}
+        {bdnsView?.receivedDate && <div><dt>Recepción en BDNS</dt><dd><time datetime={bdnsView.receivedDate.value}>{bdnsView.receivedDate.display}</time></dd></div>}
+      </dl>}
+      {application && <div class="detail-application">
+        <h3 id="bdns-application-title">Fechas de solicitud comunicadas por BDNS</h3>
+        <dl class="key-facts-grid" aria-labelledby="bdns-application-title">
+          {[application.start, application.end].map((boundary) => boundary && <div>
+            <dt>{boundary.label}</dt>
+            <dd>
+              {boundary.date && <time datetime={boundary.date.value}>{boundary.date.display}</time>}
+              {boundary.text && <p class="detail-date-literal"><span class="fact-label">Texto de la fuente:</span> {boundary.text.value}</p>}
+            </dd>
+          </div>)}
+        </dl>
+        <p class="fact-note">Contrasta estas fechas con la fuente oficial.</p>
+      </div>}
+      <p class="detail-detection"><span class="fact-label">Primera detección por InfoCs:</span> {detected.dateTime ? <time datetime={detected.dateTime}>{detected.text}</time> : detected.text}</p>
     </section>
 
     <div class="detail-layout">
       <div class="detail-main">
         <OfficialData>
+          <h2 id="publication-source-data">Más datos de la fuente</h2>
           <dl class="detail-grid">
-            {record.publishedAt && <div><dt>Publicado</dt><dd><time datetime={record.publishedAt}>{formatPortalDate(record.publishedAt)}</time></dd></div>}
-            {record.eventAt && <div><dt>Fecha del acto</dt><dd><time datetime={record.eventAt}>{formatPortalDate(record.eventAt)}</time></dd></div>}
             {record.sourceId === 'bdns' && record.grant?.callId && <div><dt>Código BDNS</dt><dd class="mono-value">{record.grant.callId}</dd></div>}
             {record.sourceId === 'boe' && record.officialId && <div><dt>Identificador BOE</dt><dd class="mono-value">{record.officialId}</dd></div>}
           </dl>
@@ -143,6 +188,7 @@ const searchDocument = buildSearchDocument({
           <p>El contenido íntegro y la interpretación oficial corresponden al organismo editor.</p>
           {bdnsView && <p data-pagefind-ignore>Los datos de esta ficha proceden de la Base de Datos Nacional de Subvenciones (BDNS) mediante su fuente oficial.</p>}
           {source.attribution && <p class="attribution">{source.attribution}</p>}
+          {externalSearchHref && <div class="detail-external-search" data-pagefind-ignore><ExternalSearchLink href={externalSearchHref} /></div>}
         </section>
 
         <section class="surface-panel aside-panel" aria-labelledby="method-note-title">

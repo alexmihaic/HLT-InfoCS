@@ -24,6 +24,12 @@ El contexto provincial y el directorio por literal BDNS nivel 2 no atribuyen un 
 - Elegir el contexto municipal requiere un código conocido y una acción explícita. Un código inválido o repetido bloquea la consulta hasta seleccionar un contexto válido o pedir una búsqueda provincial. La faceta municipal de Pagefind usa la misma proyección que las fichas municipales. No carga publicaciones si el municipio carece de vínculos.
 - Los siete parámetros de `/registros/` conservan su comportamiento. Los contratos de datos, las limitaciones de reutilización de BOP y OPEN-001 siguen vigentes.
 
+## H1.3 · Ficha ciudadana (M01)
+
+La ficha conserva su URL, el título literal y los enlaces oficiales. El título y el tipo literal de BDNS preceden al resumen. El acceso a la fuente y la última comprobación aparecen junto al inicio de la ficha. Las preguntas de organismo, destinatarios y fechas utilizan las proyecciones vigentes. En BOE se distingue la sección del boletín del ayuntamiento convocante cuando ese vínculo está acreditado. Los tipos de destinatarios se muestran según BDNS cuando constan.
+
+La publicación, el acto, la recepción en BDNS, la detección de InfoCs, la comprobación individual y las fechas de solicitud se presentan con sus propios rótulos. Las fechas y el texto literal de solicitud se conservan. Se distingue la API oficial de BDNS por su destino, con independencia del formato de la respuesta. Los enlaces a sede, bases, el historial y la procedencia mantienen la validación y las reglas de presentación existentes. El corpus explícito de Pagefind y sus facetas conservan la misma proyección.
+
 ## Rutas y navegación en 09D
 
 - `/`: últimas publicaciones disponibles, ordenadas por `publishedAt` y, si
