@@ -1,23 +1,73 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import MunicipalitySelector from '../../components/MunicipalitySelector.astro';
+import { loadPortalData } from '../../lib/data';
+import { municipalities, municipalityByCode } from '../../lib/data/municipalities';
+import { authorityGroups } from '../../lib/presentation/authorities';
+import { municipalConvocation } from '../../lib/presentation/municipalActivity';
+import { municipalityPath, municipalityTerms } from '../../lib/presentation/municipalityIdentity';
+import type { SearchCatalog } from '../../lib/presentation/searchIdentity';
+
+const data = await loadPortalData();
+const municipalActivity: Record<string, number> = {};
+for (const record of data.records) {
+  const link = municipalConvocation(record, municipalityByCode);
+  if (link) municipalActivity[link.municipalityCode] = (municipalActivity[link.municipalityCode] ?? 0) + 1;
+}
+const catalog: SearchCatalog = {
+  municipalActivity,
+  entities: [
+    ...municipalities.map(item => ({ kind: 'municipio' as const, code: item.code, name: item.name,
+      href: municipalityPath(item.code), terms: municipalityTerms(item) })),
+    ...authorityGroups(data.records).map(item => ({ kind: 'organismo' as const, name: item.name,
+      href: '/organismos/' + item.slug + '/', terms: [item.name] })),
+  ],
+};
+const catalogJson = JSON.stringify(catalog).replace(/</g, '\\u003c');
 ---
 
-<BaseLayout title="Buscar publicaciones" description="Busca en las publicaciones oficiales que InfoCs ha incorporado al portal." currentPage="search">
-  <section class="page-intro" aria-labelledby="page-title" data-search-root>
-    <p class="eyebrow">Publicaciones oficiales</p>
-    <h1 id="page-title">Buscar</h1>
-    <p class="lede">Busca en los registros públicos disponibles en InfoCs. Los resultados enlazan a su ficha y a la fuente oficial.</p>
-
-    <form class="search-form page-section" action="/buscar/" method="get" role="search">
-      <label class="visually-hidden" for="search-query">Término de búsqueda</label>
-      <input class="search-input" id="search-query" name="q" type="search" autocomplete="off" placeholder="Título, organismo o término…" />
-      <button class="search-submit" type="submit">Buscar</button>
-    </form>
-
-    <p class="search-status" id="search-status" role="status" aria-live="polite" aria-atomic="true">Introduce un término para buscar en las publicaciones oficiales.</p>
-    <div class="empty-state compact" id="search-empty"><p>La búsqueda se realiza en las fichas públicas de registros.</p></div>
-    <ol class="search-results" id="search-results" aria-label="Resultados de búsqueda"></ol>
-  </section>
+<BaseLayout title="Buscar" description="Encuentra municipios, organismos y publicaciones oficiales en InfoCs." currentPage="search">
+  <div data-search-root>
+    <section class="page-intro" aria-labelledby="page-title">
+      <h1 id="page-title">Buscar</h1>
+      <p class="lede">Encuentra un municipio, una agrupación de organismos BDNS o una publicación por título o código oficial.</p>
+      <form class="search-form page-section" action="/buscar/" method="get" role="search">
+        <label class="visually-hidden" for="search-query">Término de búsqueda</label>
+        <input class="search-input" id="search-query" name="q" type="search" autocomplete="off" placeholder="Municipio, organismo, título o código" />
+        <input type="hidden" id="search-municipality-code" name="municipio" disabled />
+        <button class="search-submit" type="submit">Buscar</button>
+      </form>
+      <div class="search-scope" id="search-scope" hidden>
+        <MunicipalitySelector id="search-municipality-select" search />
+        <div class="search-context" id="search-context" hidden>
+          <p id="search-context-note"></p>
+          <div class="municipal-actions">
+            <a class="text-link" id="search-context-place" href="/municipios/" hidden>Ver página del municipio</a>
+            <a class="text-link" id="search-context-clear" href="/buscar/">Buscar en toda la provincia</a>
+          </div>
+        </div>
+      </div>
+      <noscript><p class="fact-note">El buscador requiere JavaScript. Puedes consultar <a href="/municipios/">Municipios</a>, <a href="/organismos/">Administraciones</a> y <a href="/registros/">Actividad pública</a>.</p></noscript>
+    </section>
+    <p class="search-status" id="search-status" role="status" aria-live="polite" aria-atomic="true">Introduce un término de búsqueda.</p>
+    <section class="search-entities" id="search-municipalities" aria-labelledby="search-municipalities-title" hidden>
+      <h2 id="search-municipalities-title">Municipios</h2>
+      <ul id="search-municipalities-list"></ul>
+      <a class="text-link" href="/municipios/">Ver directorio municipal</a>
+    </section>
+    <section class="search-entities" id="search-organizations" aria-labelledby="search-organizations-title" hidden>
+      <h2 id="search-organizations-title">Organismos</h2>
+      <p class="fact-note">Agrupaciones por el nombre que figura en el nivel 2 de BDNS.</p>
+      <ul id="search-organizations-list"></ul>
+      <a class="text-link" href="/organismos/">Ver administraciones BDNS</a>
+    </section>
+    <section aria-label="Publicaciones">
+      <h2 id="search-publications-title" hidden>Publicaciones</h2>
+      <div class="empty-state compact" id="search-empty"><p>Los resultados incluirán entidades y publicaciones disponibles en InfoCs.</p></div>
+      <ol class="search-results" id="search-results" aria-label="Resultados de publicaciones"></ol>
+      <button id="search-more" class="search-submit search-more" type="button" hidden>Mostrar más publicaciones</button>
+    </section>
+    <script is:inline type="application/json" id="search-catalog" set:html={catalogJson}></script>
+  </div>
 </BaseLayout>
-
 <script src="../../scripts/search.ts"></script>

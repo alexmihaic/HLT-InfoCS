@@ -16,6 +16,8 @@ import { buildBDNSRecordView } from '../../lib/presentation/bdnsRecordView';
 import { projectBDNSLinks } from '../../lib/data/bdnsLinks';
 import type { BDNSLinks } from '../../lib/data/bdnsLinks';
 import { buildExternalSearchHref } from '../../lib/presentation/externalLinks';
+import { municipalityByCode } from '../../lib/data/municipalities';
+import { municipalConvocation } from '../../lib/presentation/municipalActivity';
 import { derivedMunicipality } from '../../lib/presentation/territory';
 import { buildSearchDocument } from '../../lib/presentation/searchContent';
 import type { FrontendEvent, FrontendRecord, SourceMeta } from '../../lib/data/types';
@@ -42,6 +44,9 @@ const recordPath = `/registro/${encodeRecordId(record.id)}/`;
 const authority = authorityPresentation(record);
 const deadline = officialDeadline(record);
 const municipality = derivedMunicipality(record);
+const municipalLink = municipalConvocation(record, municipalityByCode);
+const officialCodes = [...new Set([record.sourceId === 'boe' ? record.officialId : record.grant?.callId,
+  ...(bdnsView?.extracts.items.map(extract => extract.cve?.value) ?? [])].filter(Boolean).map(code => code!.toUpperCase()))];
 const externalSearchHref = buildExternalSearchHref(record);
 const searchDocument = buildSearchDocument({
   record, bdnsView, authority, date, geographies, municipality,
@@ -76,6 +81,8 @@ const searchDocument = buildSearchDocument({
       </>}
     </div>
     <div class="record-search-content" data-pagefind-body aria-hidden="true" hidden>
+      {municipalLink && <span data-pagefind-filter="municipality[data-value]" data-value={municipalLink.municipalityCode}></span>}
+      {officialCodes.map(code => <span data-pagefind-filter="official_code[data-value]" data-value={code}></span>)}
       {searchDocument.texts.map((text) => <p>{text}{' '}</p>)}
     </div>
     <nav class="breadcrumbs" aria-label="Ruta de navegación">

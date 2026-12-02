@@ -171,11 +171,44 @@ main.shell { min-height: calc(100vh - 12rem); padding-block: var(--space-6) var(
 .search-status { min-height: 1.5em; margin: var(--space-5) 0 var(--space-3); color: var(--text-secondary); }
 .search-results { display: grid; margin: 0; padding: 0; border-top: var(--border-1) solid var(--border-default); list-style: none; }
 .search-result { padding: var(--space-4) var(--space-1); border-bottom: var(--border-1) solid var(--divider); }
-.search-result h2 { max-width: 72ch; margin: var(--space-2) 0 var(--space-1); font-size: var(--text-base); line-height: var(--leading-snug); overflow-wrap: anywhere; }
-.search-result h2 a { color: var(--text-primary); text-decoration: none; }
-.search-result h2 a:hover { color: var(--color-accent-hover); text-decoration: underline; }
+.search-result h3 { max-width: 72ch; margin: var(--space-2) 0 var(--space-1); font-size: var(--text-base); line-height: var(--leading-snug); overflow-wrap: anywhere; }
+.search-result h3 a { color: var(--text-primary); text-decoration: none; }
+.search-result h3 a:hover { color: var(--color-accent-hover); text-decoration: underline; }
 .search-result-authority, .search-result-date, .search-result-excerpt { margin: 0 0 var(--space-1); color: var(--text-secondary); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .search-result-excerpt { max-width: 76ch; }
+
+/* H1.2 uses the same controls, surfaces and type hierarchy as H1.1. */
+.civic-municipality {
+  max-width: var(--container-reading); padding: var(--space-3) var(--space-4);
+  border: var(--border-1) solid var(--border-default); border-radius: var(--radius-md); background: var(--surface-default);
+}
+.civic-municipality h2 { font-size: var(--text-base); margin: 0 0 var(--space-2); }
+.municipality-select { max-width: var(--container-reading); margin-block: var(--space-2); }
+.municipality-select label, .municipal-directory-filter label { display: block; margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: var(--font-weight-semibold); }
+.municipality-select-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+.municipality-select-controls .search-input { min-width: 0; padding-inline: var(--space-2); }
+.civic-municipality a, .municipal-actions a { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-md); }
+.municipal-actions { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+.municipal-directory-filter { max-width: var(--container-reading); }
+.municipal-directory { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: var(--space-2); padding: 0; list-style: none; }
+.municipal-directory a { height: 100%; }
+.municipal-intro h1, .municipal-directory .organism-name { overflow-wrap: anywhere; }
+.municipal-coverage { margin-top: var(--space-5); padding: var(--space-4); }
+.municipal-reason { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-inline-start: var(--border-2) solid var(--border-strong); }
+.search-scope { max-width: var(--container-reading); }
+.search-context { margin-block: var(--space-3); border-inline-start: var(--border-2) solid var(--color-accent); padding-inline-start: var(--space-3); }
+.search-context p { margin-bottom: 0; }
+.search-entities {
+  margin-block: var(--space-3); padding: var(--space-3) var(--space-4); border: var(--border-1) solid var(--border-default);
+  border-radius: var(--radius-md); background: var(--surface-default);
+}
+.search-entities h2 { margin: 0 0 var(--space-1); }
+.search-entities ul { list-style: none; margin: 0; padding: 0; }
+.search-entities li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); }
+.search-entities a { display: inline-flex; align-items: center; min-height: var(--control-md); overflow-wrap: anywhere; }
+.search-more { width: auto; margin-top: var(--space-4); }
+.search-more[hidden], .municipal-directory [hidden] { display: none; }
+
 .record-card-bdns-summary { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-1) 0; font-size: var(--text-sm); }
 .record-card-bdns-summary > div { display: flex; gap: var(--space-2); }
 .record-card-bdns-summary dt { color: var(--text-tertiary); }

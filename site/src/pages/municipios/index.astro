@@ -1,0 +1,34 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { municipalities, municipalityReference, municipalityReferenceDate } from '../../lib/data/municipalities';
+import { municipalityPath, municipalityTerms } from '../../lib/presentation/municipalityIdentity';
+---
+<BaseLayout title="Municipios" description="Directorio INE de los municipios de la provincia de Castellón." currentPage="municipalities">
+  <section class="page-intro" aria-labelledby="page-title">
+    <p class="eyebrow">Provincia de Castellón</p>
+    <h1 id="page-title">Municipios</h1>
+    <p class="lede">Explora los {municipalities.length} municipios del catálogo INE y consulta las publicaciones con un vínculo acreditado.</p>
+    <p class="fact-note">El catálogo identifica municipios. La cobertura de publicaciones depende de las fuentes y de la evidencia de cada ficha. <a href="/fuentes/">Ver fuentes y cobertura</a>.</p>
+  </section>
+  <section aria-labelledby="directory-title" data-municipal-directory>
+    <h2 id="directory-title">Directorio municipal</h2>
+    <div class="municipal-directory-filter" hidden>
+      <label for="municipality-query">Buscar por nombre o código INE</label>
+      <input class="search-input" id="municipality-query" type="search" autocomplete="off" />
+      <p class="count-note" data-directory-count role="status">{municipalities.length} municipios</p>
+    </div>
+    <p class="fact-note" data-directory-invalid hidden>El municipio de la URL no es válido. Puedes elegir uno del directorio.</p>
+    <ul class="municipal-directory">
+      {municipalities.map(municipality => (
+        <li data-ine={municipality.code} data-terms={JSON.stringify(municipalityTerms(municipality))}>
+          <a class="organism-link" href={municipalityPath(municipality.code)}>
+            <span class="organism-name">{municipality.name}</span>
+            <span class="count-note">INE {municipality.code}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p class="fact-note">Referencia del <a href={municipalityReference}>Instituto Nacional de Estadística</a> a <time datetime={municipalityReferenceDate}>1 de enero de 2026</time>.</p>
+  </section>
+</BaseLayout>
+<script src="../../scripts/municipalDirectory.ts"></script>
