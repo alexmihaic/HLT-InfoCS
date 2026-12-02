@@ -1,0 +1,16 @@
+---
+import { FOLLOW_PAGE } from '../lib/presentation/followPaths';
+import type { FollowKind } from '../lib/presentation/followPreferences';
+
+interface Props { kind: FollowKind; identity: string; feed: string }
+const { kind, identity, feed } = Astro.props;
+const label = kind === 'records' ? 'Guardar publicación' : 'Seguir municipio';
+---
+<div class="follow-actions" data-pagefind-ignore>
+  <button type="button" class="follow-button" data-follow-kind={kind} data-follow-id={identity} aria-pressed="false" hidden>{label}</button>
+  <a href={feed} type="application/rss+xml">Suscribirse por RSS</a>
+  <a href={FOLLOW_PAGE}>Mi seguimiento</a>
+  <p class="follow-feedback fact-note" role="status" hidden></p>
+  <noscript><p class="fact-note">Guardar en este navegador requiere JavaScript.</p></noscript>
+</div>
+<script src="../scripts/following.ts"></script>

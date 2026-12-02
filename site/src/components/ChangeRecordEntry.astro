@@ -6,13 +6,14 @@ import type { ChangeItemView } from '../lib/presentation/changes';
 interface Props { item: ChangeItemView }
 const { item } = Astro.props;
 ---
-<li>
+<li data-change-observed={item.observedAt}>
   <article class="change-entry">
     <header class="change-entry-header">
       <div class="record-meta">
         <span class:list={['change-type', item.typeLabel === 'Actualización' && 'update']}>{item.typeLabel}</span>
         <SourceBadge label={item.source} />
         <CategoryBadge label={item.category} />
+        <span class="follow-new" data-change-new hidden>Desde tu última visita</span>
       </div>
       <p class="change-date"><span>Observado por InfoCs</span> <time datetime={item.observedAt}>{item.observedDate}</time></p>
     </header>
