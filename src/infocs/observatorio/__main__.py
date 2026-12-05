@@ -8,7 +8,7 @@ from tempfile import NamedTemporaryFile
 
 from .contrato import SERIES, YEAR, canonical, municipality_catalog
 from .corte import fetch_originals
-from .publicacion import publish
+from .publicacion import PointerDurabilityError, publish
 
 
 def expected_periods(parser, expressions):
@@ -23,6 +23,9 @@ def expected_periods(parser, expressions):
 
 def save_diagnostic(output, explicit, error):
     status = {"estado": "fallo", "error": str(error)}
+    pending = isinstance(error, PointerDurabilityError)
+    if pending:
+        status.update(estado="durabilidad_pendiente", generacion=error.generation)
     raw = canonical(status) + b"\n"
     try:
         if explicit:
@@ -38,7 +41,7 @@ def save_diagnostic(output, explicit, error):
     except OSError as write_error:
         status["error_diagnostico"] = str(write_error)
     print(json.dumps(status, ensure_ascii=False))
-    return 2
+    return 3 if pending else 2
 
 
 def main():

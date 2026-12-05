@@ -124,6 +124,21 @@ def sync_directory(path):
             os.close(fd)
 
 
+class PointerDurabilityError(OSError):
+    """El puntero es visible, pero su persistencia no ha podido confirmarse."""
+
+    def __init__(self, generation, error):
+        self.generation = generation
+        super().__init__(f"No se ha confirmado la persistencia de vigente.json: {error}")
+
+
+def confirm_pointer(directory, generation):
+    try:
+        sync_directory(directory)
+    except OSError as error:
+        raise PointerDurabilityError(generation, error) from error
+
+
 def advance_pointer(directory, generation):
     fd, filename = mkstemp(prefix=".vigente-", dir=directory)
     pointer = Path(filename)
@@ -133,7 +148,7 @@ def advance_pointer(directory, generation):
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(pointer, directory / "vigente.json")
-        sync_directory(directory)
+        confirm_pointer(directory, generation)
     finally:
         pointer.unlink(missing_ok=True)
 
@@ -157,7 +172,6 @@ def archive_originals(inputs, output, captures):
             staging.rename(destination)
         sync_directory(objects)
     sync_directory(objects.parent)
-    sync_directory(output)
 
 
 def publish(inputs, output, codes, catalog, expected):
@@ -193,6 +207,7 @@ def build_release(inputs, output, codes, catalog, expected, previous_id, previou
     metadata["dataset_sha256"] = digest({"metadata": metadata, "observations": history})
     archive_originals(inputs, output, new_captures)
     if previous_manifest and metadata["dataset_sha256"] == previous_manifest["dataset_sha256"]:
+        confirm_pointer(output, previous_id)
         return previous_id, previous_manifest
 
     changes = revisions(history, previous, captures)

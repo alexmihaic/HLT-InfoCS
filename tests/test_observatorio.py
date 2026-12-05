@@ -1,4 +1,6 @@
+from contextlib import redirect_stdout
 import csv
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -6,6 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from infocs.observatorio.__main__ import main
 from infocs.observatorio.contrato import canonical, hash_file, key, municipality_catalog, read_json
 from infocs.observatorio.corte import RECEIPTS, distribution
 from infocs.observatorio.publicacion import EXPORTS, publication_lock, publish, read_release
@@ -181,6 +184,41 @@ class ObservatorioTests(unittest.TestCase):
         change = revisions["changed"][0]
         self.assertEqual((change["before_value"], change["after_value"]), (140, 145))
         self.assertNotEqual(change["before_evidence"]["payload_sha256"], change["after_evidence"]["payload_sha256"])
+
+    def test_fsync_failure_after_pointer_replacement_reports_visible_generation(self):
+        old = self.baseline()
+        self.census(("2025", "2026"), value=145)
+        pointer = self.output / "vigente.json"
+        diagnostic = self.root / "diagnostico.json"
+
+        def fail_after_replace(path):
+            if path == self.output:
+                self.assertNotEqual(read_json(pointer)["generation"], old)
+                raise OSError("fsync simulado")
+
+        args = ["observatorio", "generar", "--originales", str(self.inputs), "--salida", str(self.output),
+                "--diagnostico", str(diagnostic)]
+        stdout = StringIO()
+        with (patch("sys.argv", args), redirect_stdout(stdout),
+              patch("infocs.observatorio.publicacion.sync_directory", side_effect=fail_after_replace)):
+            self.assertEqual(main(), 3)
+        visible = read_json(pointer)["generation"]
+        report = read_json(diagnostic)
+        self.assertEqual(report["estado"], "durabilidad_pendiente")
+        self.assertEqual(report["generacion"], visible)
+        self.assertEqual(json.loads(stdout.getvalue())["generacion"], visible)
+        self.assertEqual(read_release(self.output, visible)[1]["previous_generation"], old)
+        read_release(self.output, old)
+
+        editions = set((self.output / "ediciones").iterdir())
+        originals = set((self.output / "originales" / "sha256").iterdir())
+        with (patch("infocs.observatorio.publicacion.sync_directory") as sync,
+              patch("infocs.observatorio.publicacion.advance_pointer") as advance):
+            self.assertEqual(self.build()[0], visible)
+        sync.assert_any_call(self.output)
+        advance.assert_not_called()
+        self.assertEqual(set((self.output / "ediciones").iterdir()), editions)
+        self.assertEqual(set((self.output / "originales" / "sha256").iterdir()), originals)
 
     def test_official_withdrawal_goes_to_review(self):
         self.baseline()
