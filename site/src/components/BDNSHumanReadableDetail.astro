@@ -39,6 +39,7 @@ const { view, links } = Astro.props;
 
   {view.regulatoryBases && <section class="page-section" aria-labelledby="bdns-bases-title">
     <h3 id="bdns-bases-title">{view.regulatoryBases.label}</h3>
+    <a class="fact-note" href="/guia/#convocatoria-y-bases" data-pagefind-ignore>Qué son las bases reguladoras</a>
     {view.regulatoryBases.description && <p class="bdns-literal">{view.regulatoryBases.description.value}</p>}
     {view.regulatoryBases.sourceLocator && <dl class="detail-grid" data-pagefind-ignore><div><dt>{view.regulatoryBases.sourceLocator.label}</dt><dd class="mono-value bdns-literal">{view.regulatoryBases.sourceLocator.value}</dd></div></dl>}
     {links.bases && <div data-pagefind-ignore><SourceLink href={links.bases} label="Abrir localizador de bases reguladoras" /><p class="fact-note">Localizador suministrado por BDNS; contenido no cotejado por InfoCs.</p></div>}
@@ -46,6 +47,7 @@ const { view, links } = Astro.props;
 
   {view.extracts.items.length > 0 && <section class="page-section" aria-labelledby="bdns-extracts-title">
     <h3 id="bdns-extracts-title">{view.extracts.label}</h3>
+    <a class="fact-note" href="/guia/#extracto" data-pagefind-ignore>Qué es un extracto</a>
     <ul class="bdns-extracts">
       {view.extracts.items.map((item) => <li class="bdns-extract">
         {item.title && <p class="bdns-literal"><span class="fact-label">{item.title.label}: </span>{item.title.value}</p>}
