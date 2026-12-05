@@ -130,17 +130,34 @@ if (!allPage) fail('falta /registros/');
 else if (count(allPage, /data-record-item/g) !== publishedRecords.length) fail('/registros/ no lista todos los registros publicados');
 
 // --- 3b. Source pages: same order as /registros/, by the date the visitor sees -------
+const hrefsOf = (text) => [...text.matchAll(/data-record-item[\s\S]*?href="(\/registro\/[^"]+)"/g)].map((match) => match[1]);
 for (const sourceId of publishedSources) {
   const slug = sourceId.replace(/_/g, '-');
   const html = await readPage(page('fuentes', slug));
   if (!html || !allPage) continue;
-  const hrefsOf = (text) => [...text.matchAll(/data-record-item[\s\S]*?href="(\/registro\/[^"]+)"/g)].map((match) => match[1]);
   const inSource = new Set(hrefsOf(html));
   const expected = hrefsOf(allPage).filter((href) => inSource.has(href));
   const actual = hrefsOf(html);
   if (actual.length !== expected.length || actual.some((href, index) => href !== expected[index])) fail('/fuentes/<fuente>/ no ordena los registros como /registros/', slug);
   const shown = [...html.matchAll(/data-date-kind="[a-z]+"[^>]*>[\s\S]*?datetime="([^"]+)"/g)].map((match) => match[1].slice(0, 10));
   if (shown.some((value, index) => index > 0 && value > shown[index - 1])) fail('/fuentes/<fuente>/ no está ordenada por la fecha mostrada', slug);
+}
+
+// Employment reuses the already published BOE set, without adding records.
+const employmentPage = await readPage(page('empleo-publico'));
+if (!employmentPage) fail('falta la página de empleo público');
+if (allPage && !allPage.includes('href="/empleo-publico/"')) fail('falta acceso a empleo público desde Actividad pública');
+if (employmentPage) {
+  const links = hrefsOf(employmentPage);
+  const employmentRoutes = new Set(publishedRecords.filter(record => record.source.id === 'boe' && record.category === 'employment')
+    .map(record => `/registro/${encodeRecordId(record.id)}/`));
+  const expected = hrefsOf(allPage ?? '').filter(href => employmentRoutes.has(href));
+  if (links.length !== employmentRoutes.size || links.some((link, index) => link !== expected[index])) {
+    fail('empleo público debe enlazar las fichas BOE de empleo publicadas en el orden de Actividad pública');
+  }
+  const intro = visibleText(employmentPage.match(/<header class="page-intro[^"]*"[^>]*>([\s\S]*?)<\/header>/)?.[1] ?? '');
+  if (!intro.includes('La cobertura es parcial.') || !intro.includes('sección II.B del BOE')) fail('empleo público debe explicar su selección y cobertura');
+  if (STATE_CLAIMS.some(pattern => pattern.test(intro))) fail('empleo público atribuye un estado de plazo sin acreditar');
 }
 
 // --- 4. Organisms --------------------------------------------------------------------

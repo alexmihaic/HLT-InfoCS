@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import RecordList from '../../components/RecordList.astro';
+import { loadPortalData } from '../../lib/data';
+import { municipalityByCode } from '../../lib/data/municipalities';
+import { municipalConvocation, type MunicipalConvocation } from '../../lib/presentation/municipalActivity';
+import { byPrimaryDateDesc } from '../../lib/presentation/recordView';
+
+const { records, sources, eventsByRecordId } = await loadPortalData();
+const employment = records
+  .filter(record => record.sourceId === 'boe' && record.category === 'employment')
+  .sort(byPrimaryDateDesc);
+const municipalReasons = new Map<string, MunicipalConvocation>();
+for (const record of employment) {
+  const reason = municipalConvocation(record, municipalityByCode);
+  if (reason) municipalReasons.set(record.id, reason);
+}
+const countLabel = employment.length + (employment.length === 1 ? ' publicación' : ' publicaciones');
+---
+
+<BaseLayout title="Empleo público" description="Publicaciones de empleo público de Castellón incorporadas al portal desde el BOE." canonicalPath="/empleo-publico/">
+  <header class="page-intro activity-intro">
+    <p class="eyebrow">Provincia de Castellón</p>
+    <h1>Empleo público</h1>
+    <p class="lede">Publicaciones de la sección II.B del BOE, «Oposiciones y concursos», incorporadas a InfoCs.</p>
+    <p class="fact-note">La cobertura es parcial. Consulta la publicación oficial y las bases para comprobar la fase del proceso, los requisitos de participación, el plazo y la forma de presentar la solicitud.</p>
+    <p><a href="/registros/">Ver toda la actividad pública</a></p>
+  </header>
+
+  <section class="activity-list" aria-label="Publicaciones de empleo público">
+    <RecordList records={employment} {sources} historyIds={new Set(eventsByRecordId.keys())} headingLevel={2} {countLabel} {municipalReasons} emptyMessage="Todavía no hay publicaciones del BOE sobre empleo público en esta selección." />
+  </section>
+</BaseLayout>
