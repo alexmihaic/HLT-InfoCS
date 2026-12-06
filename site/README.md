@@ -76,3 +76,11 @@ y el contenido siguen siendo HTML estático y de sólo lectura.
 
 El portal Astro aún no se despliega. No hay configuración de GitHub Pages,
 dominio ni workflow de publicación.
+
+### Corte del observatorio municipal
+
+Astro lee `src/data/observatorio.json` durante la compilación. Es una proyección de las
+observaciones oficiales de M17, sin originales ni contraste secundario. Para fijar manualmente
+otro corte desde la raíz y con InfoCs instalado, ejecutar
+`python scripts/prepare_municipal_observatory.py <archivo-local-M17> <sha-de-generación>`.
+El script verifica el manifiesto, las huellas y el catálogo INE. Revisar el resultado y volver a compilar.

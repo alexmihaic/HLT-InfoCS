@@ -1,0 +1,94 @@
+---
+import MunicipalIndicatorChart from './MunicipalIndicatorChart.astro';
+import { captureAt, downloadPath, indicatorIds, indicators, latestObservation, preservedAt, snapshot, states, type Observation } from '../lib/data/observatorio';
+import { formatPeriod, formatValue } from '../lib/presentation/observatorio';
+
+interface Props { code: string }
+const { code } = Astro.props;
+const cutDate = preservedAt ? new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(preservedAt)) : null;
+const displayMissing = (row: Observation) =>
+  row[2] === 'suprimido' ? (row[3] ?? 'Suprimido') : row[2] === 'pendiente_fuente' ? 'Pendiente' : 'Sin dato';
+---
+<section class="page-section observatory" aria-labelledby="observatorio" data-pagefind-ignore="all">
+  <header class="observatory-header">
+    <div>
+      <h2 id="observatorio">Contexto socioeconómico</h2>
+      <p class="cut" title={`Generación ${snapshot.generation}`}>Corte M17 <code>{snapshot.cut_id.slice(0, 12)}</code>{cutDate && <> · Originales conservados el <time datetime={preservedAt}>{cutDate}</time></>}</p>
+    </div>
+    <div class="downloads" aria-label="Descargas de todas las series del municipio">
+      <a class="source-link" href={downloadPath(code, 'csv')} download={`infocs-${code}-series.csv`}>Descargar CSV</a>
+      <a class="source-link" href={downloadPath(code, 'json')} download={`infocs-${code}-series.json`}>Descargar JSON</a>
+    </div>
+  </header>
+
+  <div class="indicator-grid">
+    {indicatorIds.map(id => {
+      const indicator = indicators[id];
+      const latest = latestObservation(code, id);
+      const [period, value, status, , source] = latest;
+      const capture = captureAt(source);
+      const history = snapshot.municipalities[code][id];
+      return <article class="surface-panel indicator" aria-labelledby={`indicator-${id}`}>
+        <h3 id={`indicator-${id}`}>{indicator.label}</h3>
+        <div class="indicator-fact">
+          <strong>{value === null ? displayMissing(latest) : formatValue(value, id)}</strong>
+          <span>{formatPeriod(period, id)} · {indicator.unit}</span>
+        </div>
+        <p class:list={['indicator-state', { special: status !== 'directo' }]}>{states[status]}</p>
+        <MunicipalIndicatorChart {id} label={indicator.label} rows={history} />
+        {capture && <a class="source text-link" href={capture.documentation}>{indicator.source}</a>}
+        <details>
+          <summary>Ver tabla histórica <span>({history.length} periodos)</span></summary>
+          <table>
+            <caption class="visually-hidden">{indicator.label} · {indicator.unit}</caption>
+            <thead><tr><th scope="col">Periodo</th><th scope="col">Valor</th><th scope="col">Estado</th></tr></thead>
+            <tbody>{[...history].reverse().map(row => <tr>
+              <th scope="row">{formatPeriod(row[0], id, true)}</th>
+              <td>{row[1] === null ? displayMissing(row) : formatValue(row[1], id)}</td>
+              <td>{states[row[2]]}</td>
+            </tr>)}</tbody>
+          </table>
+        </details>
+      </article>;
+    })}
+  </div>
+
+  <details class="surface-panel methodology">
+    <summary>Fuentes y metodología</summary>
+    <ul>
+      <li><strong>Población.</strong> Cifras oficiales del padrón del INE a 1 de enero, en habitantes.</li>
+      <li><strong>Renta.</strong> Valores medios netos en euros nominales. Cuando figura «Asignado por el INE», el valor procede de la regla de asignación de la edición del Atlas. <a href={snapshot.adrh_methodology_url}>Metodología del Atlas de distribución de renta</a>.</li>
+      <li><strong>Paro registrado.</strong> Recuento mensual de personas registradas en el SEPE. La marca «&lt;5» se conserva como supresión, sin valor numérico.</li>
+      <li><strong>Series.</strong> Cada punto representa un dato disponible de la fuente oficial. Las tablas y descargas conservan también los periodos sin valor y su estado.</li>
+    </ul>
+  </details>
+</section>
+<style>
+  .observatory-header { display: flex; justify-content: space-between; gap: .75rem 1.2rem; flex-wrap: wrap; align-items: end; margin-bottom: var(--space-4); }
+  .observatory-header h2 { margin: 0 0 .25rem; }
+  .cut { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); }
+  .cut code { font-size: .9em; }
+  .downloads { display: flex; gap: .45rem; flex-wrap: wrap; }
+  .downloads a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .indicator-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4); }
+  @media (min-width: 52rem) { .indicator-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .indicator { display: grid; grid-template-rows: auto auto auto 1fr auto auto; gap: .45rem; min-width: 0; }
+  .indicator h3 { margin: 0; font-size: var(--text-md); }
+  .indicator-fact { display: flex; flex-direction: column; gap: .15rem; }
+  .indicator-fact strong { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .indicator-fact span, .indicator-state, .source, summary span { color: var(--text-secondary); font-size: var(--text-sm); }
+  .indicator-state { margin: 0; }
+  .indicator-state.special { font-weight: 650; color: var(--color-accent-hover); }
+  .source { justify-self: start; color: var(--color-accent-hover); }
+  .indicator details { border-top: 1px solid var(--border-default); }
+  summary { padding-block: .6rem; cursor: pointer; color: var(--color-accent-hover); }
+  summary span { font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+  th, td { padding: .3rem .2rem; border-bottom: 1px solid var(--border-default); vertical-align: top; text-align: left; }
+  td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tbody th { font-weight: 500; }
+  .methodology { margin-top: var(--space-4); }
+  .methodology summary { padding: 0; }
+  .methodology ul { padding-inline-start: 1.25rem; margin-bottom: 0; }
+  .methodology li + li { margin-top: .35rem; }
+</style>
