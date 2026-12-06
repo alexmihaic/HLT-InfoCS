@@ -28,6 +28,7 @@ export interface StatisticsSeries {
   current: StatisticsPoint;
   history: StatisticsPoint[];
   interval: number;
+  areaRequiresZero?: boolean;
   variation?: YearOverYear;
   formatAxis: (value: number) => string;
   methodology: string;

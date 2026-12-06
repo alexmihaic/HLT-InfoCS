@@ -5,6 +5,7 @@ interface Props { series: StatisticsSeries; compact?: boolean }
 const { series, compact = false } = Astro.props;
 const chart = chartGeometry(series.history, series.interval);
 const segments = chart?.segments ?? [];
+const showArea = chart && chart.low !== chart.high && (!series.areaRequiresZero || chart.low === 0);
 const points = segments.flat();
 const latest = points.at(-1);
 const markers = segments.flatMap(segment =>
@@ -26,7 +27,7 @@ const hasPending = markers.some(point => point.tone === 'pending');
         {segments.filter(segment => segment.length > 1).map(segment => {
           const points = segment.map(({x, y}) => `${x},${y}`).join(' ');
           return <>
-            {(chart.high !== chart.low) && <polygon class="area" points={`${segment[0].x},84 ${points} ${segment.at(-1)?.x},84`} />}
+            {showArea && <polygon class="area" points={`${segment[0].x},84 ${points} ${segment.at(-1)?.x},84`} />}
             <polyline class="trend" points={points} />
           </>;
         })}
