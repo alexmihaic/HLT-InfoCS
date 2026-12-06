@@ -1,0 +1,37 @@
+---
+import type { StatisticsSeries, StatisticsLink } from '../../lib/presentation/statistics';
+import StatisticsChart from './StatisticsChart.astro';
+import StatisticsReading from './StatisticsReading.astro';
+import StatisticsTable from './StatisticsTable.astro';
+import StatisticsLinks from './StatisticsLinks.astro';
+
+interface Props { series: StatisticsSeries; anchor: string; downloads: StatisticsLink[] }
+const { series, anchor, downloads } = Astro.props;
+---
+<article class="detail" id={anchor} tabindex="-1" aria-labelledby={anchor + '-title'}>
+  <header>
+    <h5 id={anchor + '-title'}>{series.label}</h5>
+    <StatisticsReading point={series.current} unit={series.unit} />
+  </header>
+  <div class="history">
+    <StatisticsChart {series} />
+  </div>
+  <div class="provenance">
+    {series.source && <p><strong>Fuente oficial</strong> <a href={series.source.href}>{series.source.label}</a></p>}
+    {series.variation && <p><strong>Variación interanual (cálculo de InfoCs)</strong> ({series.current.displayValue} en {series.current.period} − {series.variation.previous.displayValue} en {series.variation.previous.period}) ÷ {series.variation.previous.displayValue} × 100 = {series.variation.label}.</p>}
+    <p>{series.methodology}{series.methodLink && <> <a href={series.methodLink.href}>{series.methodLink.label}</a>.</>}</p>
+  </div>
+  <StatisticsTable {series} />
+  <StatisticsLinks links={downloads} label="Descargas de todas las series del municipio" />
+</article>
+
+<style>
+  .detail { display: grid; min-width: 0; gap: 1rem; padding: clamp(1rem, 3.2vw, 2rem); background: var(--surface-default); border: 1px solid var(--border-default); border-radius: var(--radius-md); scroll-margin-top: 5rem; }
+  .detail:target { border-color: var(--color-accent); }
+  header { display: grid; gap: .65rem; }
+  h5 { margin: 0; font-size: clamp(1.2rem, 3vw, 1.65rem); line-height: 1.15; }
+  .history { min-width: 0; padding: clamp(.55rem, 2vw, 1.25rem); background: var(--page-bg); border: 1px solid var(--border-default); border-radius: var(--radius-sm); }
+  .provenance { display: grid; gap: .3rem; }
+  .provenance p { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); }
+  .provenance p strong { margin-inline-end: .4rem; color: var(--text-primary); }
+</style>

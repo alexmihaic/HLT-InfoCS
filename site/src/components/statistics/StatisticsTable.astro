@@ -1,0 +1,28 @@
+---
+import type { StatisticsSeries } from '../../lib/presentation/statistics';
+
+interface Props { series: StatisticsSeries }
+const { series } = Astro.props;
+---
+<details>
+  <summary>Ver tabla histórica <span>({series.history.length} periodos)</span></summary>
+  <table>
+    <caption class="visually-hidden">{series.label} · {series.unit}</caption>
+    <thead><tr><th scope="col">Periodo</th><th scope="col">Valor</th><th scope="col">Estado</th></tr></thead>
+    <tbody>{[...series.history].reverse().map(point => <tr>
+      <th scope="row">{point.shortPeriod}</th>
+      <td>{point.displayValue}</td>
+      <td>{point.state}</td>
+    </tr>)}</tbody>
+  </table>
+</details>
+
+<style>
+  details { border-top: 1px solid var(--border-default); }
+  summary { padding-block: .75rem; cursor: pointer; color: var(--color-accent-hover); font-weight: 650; }
+  summary span { color: var(--text-secondary); font-size: var(--text-sm); font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+  th, td { padding: .5rem .3rem; border-bottom: 1px solid var(--border-default); vertical-align: top; text-align: left; }
+  td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tbody th { font-weight: 500; }
+</style>
