@@ -1,10 +1,11 @@
-
 import data from '../../data/hacienda-deuda.json' with { type: 'json' };
 import { captureAt, snapshot, states } from './observatorio';
 import { municipalities } from './municipalities';
 
 type DebtRow = [amountThousands: number, officialName: string, extractionLine: number];
-type DebtYear = { informe: string; municipios: Record<string, DebtRow> };
+type DebtYear = { municipios: Record<string, DebtRow> } & (
+  { informe: string } | { archivo: string; consultado: string; hoja: string; sha256: string }
+);
 const annual = data.ejercicios as unknown as Record<string, DebtYear>;
 export const financeYears = Object.keys(annual).sort();
 export const financeSource = {
@@ -17,11 +18,13 @@ export const financeSource = {
 export const conprel = 'https://serviciostelematicosext.hacienda.gob.es/SGFAL/CONPREL';
 
 if (data.version !== 1 || !financeYears.length || financeYears.some(year => {
-  const { municipios } = annual[year];
+  const source = annual[year];
+  const { municipios } = source;
   return !/^\d{4}$/.test(year) || Object.keys(municipios).length !== municipalities.length ||
     municipalities.some(({ code }) => {
       const row = municipios[code];
-      return !row || !Number.isSafeInteger(row[0]) || row[0] < 0 ||
+      return !row || !Number.isFinite(row[0]) || row[0] < 0 ||
+        ('informe' in source && !Number.isSafeInteger(row[0])) ||
         !row[1].trim() || !Number.isInteger(row[2]) || row[2] <= 0;
     });
 })) throw new Error('La deuda de Hacienda no coincide con el catálogo INE de Castellón.');
@@ -29,29 +32,43 @@ if (data.version !== 1 || !financeYears.length || financeYears.some(year => {
 export const financePopulation = (value: number | null | undefined, state: string | undefined) =>
   state === 'directo' && typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
 
-export const debtPerResident = (euros: number, population: number | null) =>
+export const amountPerResident = (euros: number, population: number | null) =>
   population === null ? null : Math.round(euros * 100 / population) / 100;
+
+export function populationForExercise(code: string, year: string) {
+  const row = snapshot.municipalities[code].poblacion.find(observation => observation[0] === year);
+  return {
+    population: financePopulation(row?.[1], row?.[2]),
+    capture: row ? captureAt(row[4]) : null,
+    state: row ? states[row[2]] : 'Sin dato',
+  };
+}
 
 export function municipalDebt(code: string) {
   return financeYears.map(year => {
-    const [thousands, name, line] = annual[year].municipios[code];
-    const debt = thousands * 1000;
-    const populationRow = snapshot.municipalities[code].poblacion.find(row => row[0] === year);
-    const population = financePopulation(populationRow?.[1], populationRow?.[2]);
-    const capture = populationRow ? captureAt(populationRow[4]) : null;
+    const source = annual[year];
+    const [thousands, name, line] = source.municipios[code];
+    const workbook = 'archivo' in source ? source : null;
+    const debt = Math.round(thousands * 100_000) / 100;
+    const { population, capture, state } = populationForExercise(code, year);
     return {
       ejercicio: year,
       fecha_deuda: year + '-12-31',
       importe_origen_miles_eur: thousands,
       deuda_eur: debt,
-      deuda_por_habitante_eur: debtPerResident(debt, population),
+      deuda_por_habitante_eur: amountPerResident(debt, population),
       poblacion_ine: population,
       fecha_poblacion: year + '-01-01',
-      estado_poblacion: populationRow ? states[populationRow[2]] : 'Sin dato',
-      informe_hacienda: annual[year].informe,
+      estado_poblacion: state,
+      informe_hacienda: 'informe' in source ? source.informe : null,
       nombre_en_informe: name,
-      linea_en_extraccion: line,
+      linea_en_extraccion: workbook ? null : line,
       fuente_poblacion: capture?.documentation ?? null,
+      archivo_hacienda: workbook?.archivo ?? null,
+      hoja_hacienda: workbook?.hoja ?? null,
+      fila_hoja_hacienda: workbook ? line : null,
+      sha256_hacienda: workbook?.sha256 ?? null,
+      consultado_hacienda: workbook?.consultado ?? financeSource.checked,
     };
   });
 }
@@ -71,7 +88,7 @@ export function financeExport(code: string, municipality: string) {
   };
 }
 
-export function financeCsv(dataset: ReturnType<typeof financeExport>) {
+export function financeCsv(dataset: { observaciones: Record<string, unknown>[] } & Record<string, unknown>) {
   const { observaciones, ...metadata } = dataset;
   const rows = observaciones.map(observation => ({ ...metadata, ...observation }));
   const cell = (value: unknown) => {

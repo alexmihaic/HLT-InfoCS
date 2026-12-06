@@ -1,16 +1,15 @@
-
 import { financeSource, municipalDebt } from '../data/municipalFinance';
 import { observationTime } from './observatorio';
 import { yearOverYear, type StatisticsPoint, type StatisticsSeries } from './statistics';
 
 const euros = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, useGrouping: 'always' });
 const integer = new Intl.NumberFormat('es-ES', { useGrouping: 'always' });
-const formatEuro = (value: number) => euros.format(value) + ' €';
+export const formatEuro = (value: number) => euros.format(value) + '\u00a0€';
 
 export function financeSeries(code: string): StatisticsSeries[] {
   const history = municipalDebt(code);
   const recent = history.at(-1)!;
-  const debtMethod = 'Saldo de deuda viva del ayuntamiento a 31 de diciembre según el Protocolo de Déficit Excesivo. Los informes consultados publican miles de euros. InfoCs multiplica por 1.000 y conserva la precisión de origen.';
+  const debtMethod = 'Saldo de deuda viva del ayuntamiento a 31 de diciembre según el Protocolo de Déficit Excesivo. InfoCs convierte los miles de euros a euros. La tabla distingue la precisión del informe redondeado y la del fichero Excel.';
   const population = recent.poblacion_ine;
   const detail = population === null
     ? 'El último ejercicio carece de padrón directo compatible.'
@@ -25,9 +24,10 @@ export function financeSeries(code: string): StatisticsSeries[] {
         shortPeriod: row.ejercicio,
         value,
         displayValue: value === null ? 'Sin dato' : formatEuro(value),
-        state: value === null ? 'Sin padrón compatible' : perResident ? 'Cálculo de InfoCs' : 'Dato oficial',
+        state: value === null ? 'Sin padrón compatible' : perResident ? 'Cálculo de InfoCs'
+          : row.archivo_hacienda ? 'Dato oficial · Excel' : 'Dato oficial · miles redondeados',
         tone: value === null ? 'limited' : undefined,
-        comparable: !perResident,
+        comparable: !perResident && Boolean(row.archivo_hacienda) === Boolean(recent.archivo_hacienda),
       };
     });
     const current = observations.at(-1)!;
@@ -42,7 +42,11 @@ export function financeSeries(code: string): StatisticsSeries[] {
       variation: yearOverYear(current, observations, 12),
       formatAxis: formatEuro,
       methodology: perResident ? 'Deuda viva en euros dividida por el padrón oficial a 1 de enero del mismo ejercicio. ' + detail : debtMethod,
-      source: { label: 'Ministerio de Hacienda · Informe de ' + recent.ejercicio, href: recent.informe_hacienda },
+      source: recent.archivo_hacienda
+        ? { label: 'Ministerio de Hacienda · Excel de ' + recent.ejercicio, href: recent.archivo_hacienda }
+        : recent.informe_hacienda
+          ? { label: 'Ministerio de Hacienda · Informe de ' + recent.ejercicio, href: recent.informe_hacienda }
+          : null,
       methodLink: perResident && recent.fuente_poblacion
         ? { label: 'Padrón del INE', href: recent.fuente_poblacion }
         : { label: 'Ficha de la estadística', href: financeSource.catalogue },

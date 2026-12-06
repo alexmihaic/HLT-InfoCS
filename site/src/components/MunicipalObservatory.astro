@@ -4,6 +4,9 @@ import { formatPeriod, formatValue, observationTime } from '../lib/presentation/
 import { yearOverYear, type StatisticsLink, type StatisticsPoint, type StatisticsSeries } from '../lib/presentation/statistics';
 import { conprel, financeSource, financeYears } from '../lib/data/municipalFinance';
 import { financeSeries } from '../lib/presentation/municipalFinance';
+import { liquidationCoverage, liquidationCoverageTotal } from '../lib/data/municipalLiquidation';
+import { liquidationSeries } from '../lib/presentation/municipalLiquidation';
+import { municipalityByCode } from '../lib/data/municipalities';
 import StatisticsCard from './statistics/StatisticsCard.astro';
 import StatisticsDetail from './statistics/StatisticsDetail.astro';
 import StatisticsLinks from './statistics/StatisticsLinks.astro';
@@ -17,6 +20,12 @@ const downloads: StatisticsLink[] = (['csv', 'json'] as const).map(format => ({
   filename: `infocs-${code}-series.${format}`,
 }));
 const money = financeSeries(code);
+const liquidation = liquidationSeries(code, municipalityByCode.get(code)?.name ?? code);
+const liquidationDownloads: StatisticsLink[] = (['csv', 'json'] as const).map(format => ({
+  label: `Liquidación en ${format.toUpperCase()}`,
+  href: `/municipios/${code}/observatorio/dinero-publico/liquidacion.${format}`,
+  filename: `infocs-${code}-liquidacion.${format}`,
+}));
 const moneyDownloads: StatisticsLink[] = (['csv', 'json'] as const).map(format => ({
   label: `Descargar ${format.toUpperCase()}`,
   href: `/municipios/${code}/observatorio/dinero-publico/series.${format}`,
@@ -114,12 +123,23 @@ const anchor = (id: string) => `indicator-${id}`;
     </div>
     <p class="money-note">Deuda viva a cierre de ejercicio · {financeYears.at(0)}–{financeYears.at(-1)} · 135 municipios de Castellón. Origen de los datos: Ministerio de Hacienda.</p>
     <ul class="indicator-grid">{money.map(model => <StatisticsCard series={model} href={`#${anchor(model.id)}`} />)}</ul>
-    <p class="money-note">Este corte usa los informes anuales, que publican importes en miles de euros. Un cero es el valor publicado a esa precisión.</p>
+    <p class="money-note">Los informes de 2022 a 2024 redondean a miles de euros. Para 2025 se usa el fichero Excel con su mayor precisión. La variación interanual automática requiere igual precisión de origen.</p>
     <div class="series-grid">{money.map(model => <StatisticsDetail series={model} anchor={anchor(model.id)} downloads={moneyDownloads} downloadLabel="Descargas de dinero público" />)}</div>
+    <section class="group" aria-labelledby="observatorio-liquidacion">
+      <div class="explore-header">
+        <h4 id="observatorio-liquidacion">Liquidación del presupuesto</h4>
+        {liquidation.length > 0 && <StatisticsLinks links={liquidationDownloads} label="Descargas de liquidaciones" />}
+      </div>
+      <p class="money-note">Liquidaciones definitivas del ayuntamiento · CONPREL, Ministerio de Hacienda.</p>
+      {liquidation.length > 0 ? <>
+        <ul class="indicator-grid">{liquidation.map(model => <StatisticsCard series={model} href={`#${anchor(model.id)}`} />)}</ul>
+        <div class="series-grid">{liquidation.map(model => <StatisticsDetail series={model} anchor={anchor(model.id)} downloads={liquidationDownloads} downloadLabel="Descargas de liquidaciones" />)}</div>
+      </> : <p class="money-note">CONPREL no publica una liquidación de este ayuntamiento en los ejercicios consultados (2022–2024).</p>}
+    </section>
     <details class="surface-panel coverage">
       <summary>Qué cubren estas cifras</summary>
       <p>La deuda viva es un saldo a 31 de diciembre. Las liquidaciones recogen los ingresos y gastos reconocidos del ejercicio. Los presupuestos iniciales recogen las previsiones aprobadas.</p>
-      <p>Quedan pendientes la incorporación del ejercicio de deuda 2025 y la validación del fichero municipal de liquidaciones definitivas de <a href={conprel}>CONPREL</a>. Los ingresos, gastos y gasto por habitante se incorporarán una vez validada esa fuente.</p>
+      <p>Las liquidaciones de <a href={conprel}>CONPREL</a> corresponden a cada ayuntamiento, sin consolidar con organismos dependientes. Cobertura de ingresos y gastos por ejercicio: {liquidationCoverage.map(({ year, count }) => `${year}, ${count} de ${liquidationCoverageTotal}`).join(' · ')}. Los ejercicios sin dato se muestran como ausencias. El gasto por habitante requiere padrón oficial del mismo ejercicio.</p>
       <a href={financeSource.reuse}>Condiciones de reutilización de Hacienda</a>
     </details>
   </section>
@@ -161,6 +181,11 @@ const anchor = (id: string) => `indicator-${id}`;
   .coverage summary { cursor: pointer; color: var(--color-accent-hover); }
   .money .indicator-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); max-width: 44rem; }
   .money .indicator-grid :global(.card) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+  .money .indicator-grid :global(.reading) { container-type: inline-size; }
+  .money .indicator-grid :global(.reading strong:not(.missing)) {
+    font-size: min(clamp(1.95rem, 3.8vw, 2.85rem), 11cqi);
+    white-space: nowrap;
+  }
   .series-grid { display: grid; gap: .85rem; }
   h2, h3, h4 { scroll-margin-top: 5rem; }
   @media (min-width: 38rem) { .indicator-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
