@@ -100,7 +100,9 @@ const searchDocument = buildSearchDocument({
       <p class="eyebrow detail-question">¿Qué se ha publicado?</p>
       <h1 class:list={{ 'is-uppercase': isUppercaseTitle(record.title) }}>{record.title}</h1>
       {bdnsView?.officialTitleCoofficial && <p class="detail-subtitle"><span class="fact-label">{bdnsView.officialTitleCoofficial.label}: </span>{bdnsView.officialTitleCoofficial.value}</p>}
-      {bdnsView?.callType && <p class="detail-call-type"><span class="fact-label">Tipo según BDNS:</span> {bdnsView.callType.value}</p>}
+      {bdnsView?.callType && <p class="detail-call-type"><span class="fact-label">Tipo según BDNS:</span> {bdnsView.callType.value}
+        {' '}<a class="fact-note" href="/guia/#tipos-de-concesion" data-pagefind-ignore>Qué significan los tipos de concesión</a>
+      </p>}
     </header>
 
     <FollowControl kind="records" identity={slug} feed={feed} />
@@ -120,7 +122,7 @@ const searchDocument = buildSearchDocument({
         {(authority || municipalLink) && <section aria-labelledby="publication-authority">
           <h2 id="publication-authority">¿Qué organismo figura?</h2>
           <dl class="key-facts-grid">
-            {municipalLink && <div><dt>Ayuntamiento convocante</dt><dd>{municipalLink.evidenceLiteral}<p class="fact-note">Según el título oficial de la publicación en el BOE.</p></dd></div>}
+            {municipalLink && <div><dt>Ayuntamiento convocante</dt><dd>{municipalLink.evidenceLiteral}<p class="fact-note">Según el título oficial de la publicación en el BOE.</p><a class="fact-note" href={`/municipios/${municipalLink.municipalityCode}/#canales-municipales`} data-pagefind-ignore>Consultar los canales de este ayuntamiento</a></dd></div>}
             {authority && <div><dt>{record.sourceId === 'bdns' ? 'Organismo registrado en BDNS' : authority.label}</dt><dd>{authority.value}</dd></div>}
           </dl>
         </section>}
@@ -162,6 +164,7 @@ const searchDocument = buildSearchDocument({
         <p class="fact-note">Contrasta estas fechas con la fuente oficial.</p>
       </div>}
       <p class="detail-detection"><span class="fact-label">Primera detección por InfoCs:</span> {detected.dateTime ? <time datetime={detected.dateTime}>{detected.text}</time> : detected.text}</p>
+      <a class="fact-note" href="/guia/#fechas" data-pagefind-ignore>Cómo leer estas fechas</a>
     </section>
 
     <div class="detail-layout">

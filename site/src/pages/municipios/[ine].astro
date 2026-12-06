@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import OfficialChannelList from '../../components/OfficialChannelList.astro';
+import { municipalChannels, provincialDirectory } from '../../lib/presentation/officialResources';
 import FollowControl from '../../components/FollowControl.astro';
 import { municipalityFeed } from '../../lib/presentation/followPaths';
 import MunicipalitySelector from '../../components/MunicipalitySelector.astro';
@@ -44,6 +46,7 @@ export async function getStaticPaths() {
 const { municipality, records, sources, historyIds, reasons } = Astro.props;
 const searchPath = '/buscar/?municipio=' + municipality.code;
 const feed = municipalityFeed(municipality.code);
+const channels = municipalChannels[municipality.code];
 ---
 <BaseLayout title={municipality.name} description="Contexto socioeconómico y publicaciones con un vínculo municipal acreditado en InfoCs." currentPage="municipalities" canonicalPath={municipalityPath(municipality.code)} feeds={[{ href: feed, title: municipality.name }]}>
   <nav class="breadcrumbs" aria-label="Ruta de navegación">
@@ -56,6 +59,7 @@ const feed = municipalityFeed(municipality.code);
     <div class="municipal-actions">
       <a class="text-link" href="#observatorio">Ver contexto socioeconómico</a>
       <a class="text-link" href={searchPath}>Buscar en este municipio</a>
+      <a class="text-link" href="#canales-municipales">Canales municipales</a>
       <a class="text-link" href="/municipios/">Ver todos los municipios</a>
     </div>
     <FollowControl kind="municipalities" identity={municipality.code} feed={feed} />
@@ -71,6 +75,14 @@ const feed = municipalityFeed(municipality.code);
           <p>InfoCs dispone de una selección de publicaciones. Puedes consultar la actividad de toda la provincia y comprobar qué aporta cada fuente.</p>
           <div class="municipal-actions"><a href="/registros/">Ver actividad provincial</a><a href="/fuentes/">Ver fuentes y cobertura</a></div>
         </div>}
+  </section>
+  <section id="canales-municipales" class="surface-panel page-section guide-fragment" aria-labelledby="municipal-channels">
+    <h2 id="municipal-channels">Canales oficiales del municipio</h2>
+    {channels ? <>
+      <OfficialChannelList {channels} />
+      <a href={`/recursos/#municipio-${municipality.code}`}>Ver este ayuntamiento en Recursos oficiales</a>
+    </> : <p>Aún no hemos contrastado enlaces propios para este municipio. Consulta el <a href={provincialDirectory.href}>directorio de webs y sedes municipales de la Diputación</a>.</p>}
+    <p class="fact-note"><a href="/guia/#sede-electronica">Qué es una sede electrónica</a> · <a href="/recursos/">Todos los recursos oficiales</a></p>
   </section>
   <aside class="surface-panel municipal-coverage" aria-labelledby="municipal-scope">
     <h2 id="municipal-scope">Qué cubre esta página</h2>

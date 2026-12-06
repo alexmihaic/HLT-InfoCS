@@ -1,0 +1,60 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import OfficialChannelList from '../../components/OfficialChannelList.astro';
+import { municipalities } from '../../lib/data/municipalities';
+import { municipalityPath } from '../../lib/presentation/municipalityIdentity';
+import { municipalChannels, officialResources, provincialDirectory } from '../../lib/presentation/officialResources';
+
+const localResources = municipalities.filter(municipality => municipalChannels[municipality.code]);
+---
+<BaseLayout title="Recursos oficiales" description="Sedes, transparencia, atención y otros canales oficiales de Castellón.">
+  <article class="public-guide">
+    <header class="page-intro">
+      <h1>Recursos oficiales</h1>
+      <p class="lede">Encuentra dónde hacer un trámite, consultar un documento o pedir información a la administración.</p>
+      <nav class="guide-nav" aria-label="En esta página">
+        <a href="#ayuntamientos">Ayuntamientos</a>
+        <a href="#otras-administraciones">Otras administraciones</a>
+        <a href="/guia/">Guía de conceptos</a>
+      </nav>
+    </header>
+
+    <section id="ayuntamientos" class="page-section guide-fragment" aria-labelledby="town-channels">
+      <h2 id="town-channels">Canales de los ayuntamientos</h2>
+      <p>Enlaces seleccionados para {localResources.length} de los {municipalities.length} municipios del catálogo INE de Castellón.</p>
+      <div class="resource-cards">
+        {localResources.map(municipality => (
+          <section class="surface-panel resource-card" id={`municipio-${municipality.code}`} aria-labelledby={`resource-title-${municipality.code}`}>
+            <h3 id={`resource-title-${municipality.code}`}>{municipality.name}</h3>
+            <p class="fact-note">Ayuntamiento · INE {municipality.code}</p>
+            <OfficialChannelList channels={municipalChannels[municipality.code]} />
+            <a href={municipalityPath(municipality.code)}>Ver el municipio en InfoCs</a>
+          </section>
+        ))}
+      </div>
+      <p class="guide-secondary">
+        Para cualquier otro ayuntamiento, consulta el <a href={provincialDirectory.href}>directorio provincial de webs y sedes municipales</a>.
+        También puedes <a href="/municipios/">buscar un municipio en InfoCs</a>.
+      </p>
+    </section>
+
+    <section id="otras-administraciones" class="page-section guide-fragment" aria-labelledby="more-channels">
+      <h2 id="more-channels">Otras administraciones</h2>
+      <div class="resource-cards">
+        {officialResources.map(resource => (
+          <section class="surface-panel resource-card">
+            <p class="fact-note">{resource.scope}</p>
+            <h3>{resource.name}</h3>
+            <OfficialChannelList channels={resource.channels} />
+          </section>
+        ))}
+      </div>
+    </section>
+
+    <aside class="surface-panel guide-secondary" aria-labelledby="resource-limits">
+      <h2 id="resource-limits">Procedencia y alcance</h2>
+      <p>Cada organismo mantiene sus canales. La fecha indica cuándo InfoCs contrastó el destino o una referencia oficial. Los enlaces pueden cambiar.</p>
+      <p>El directorio orienta hacia páginas externas. Consulta <a href="/fuentes/">Fuentes y cobertura</a> para saber qué publicaciones recoge InfoCs.</p>
+    </aside>
+  </article>
+</BaseLayout>
