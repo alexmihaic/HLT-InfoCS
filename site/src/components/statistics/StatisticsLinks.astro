@@ -1,0 +1,14 @@
+---
+import type { StatisticsLink } from '../../lib/presentation/statistics';
+
+interface Props { links: StatisticsLink[]; label: string }
+const { links, label } = Astro.props;
+---
+<ul aria-label={label}>{links.map(link =>
+  <li><a href={link.href} download={link.filename} class="source-link">{link.label}</a></li>
+)}</ul>
+
+<style>
+  ul { display: flex; flex-wrap: wrap; gap: .45rem; list-style: none; padding: 0; margin: 0; }
+  a { min-height: 2.75rem; padding-inline: .75rem; }
+</style>

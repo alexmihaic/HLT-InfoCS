@@ -1,0 +1,131 @@
+---
+import { chartGeometry, type StatisticsSeries } from '../../lib/presentation/statistics';
+
+interface Props { series: StatisticsSeries; compact?: boolean }
+const { series, compact = false } = Astro.props;
+const chart = chartGeometry(series.history, series.interval);
+const segments = chart?.segments ?? [];
+const points = segments.flat();
+const latest = points.at(-1);
+const markers = segments.flatMap(segment =>
+  segment.filter(point => segment.length === 1 || point === latest || Boolean(point.tone))
+);
+const hasDerived = markers.some(point => point.tone === 'derived');
+const hasPending = markers.some(point => point.tone === 'pending');
+---
+{chart ? <figure class:list={['chart', { compact }]} data-series-chart={!compact ? '' : undefined} aria-hidden={compact ? 'true' : undefined}>
+  <div class="chart-body" aria-hidden="true">
+    {!compact && <div class="scale">
+      {chart.low === chart.high
+        ? <span style="--at:50%">{series.formatAxis(chart.low)}</span>
+        : <><span style="--at:16%">{series.formatAxis(chart.high)}</span><span style="--at:84%">{series.formatAxis(chart.low)}</span></>}
+    </div>}
+    <div class="plot" data-plot={!compact ? "" : undefined}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+        {(chart.low === chart.high ? [50] : [16, 50, 84]).map(y => <line class="guide" x1="0" x2="100" y1={y} y2={y} />)}
+        {segments.filter(segment => segment.length > 1).map(segment => {
+          const points = segment.map(({x, y}) => `${x},${y}`).join(' ');
+          return <>
+            {(chart.high !== chart.low) && <polygon class="area" points={`${segment[0].x},84 ${points} ${segment.at(-1)?.x},84`} />}
+            <polyline class="trend" points={points} />
+          </>;
+        })}
+      </svg>
+      {markers.map(point => <span class:list={['point', point.tone]} style={`--x:${point.x}%;--y:${point.y}%`}></span>)}
+      {!compact && <span class="selection" data-selection hidden></span>}
+    </div>
+    {!compact && <div class="period-axis">
+      <span>{chart.first.shortPeriod}</span>{chart.first !== chart.last && <span>{chart.last.shortPeriod}</span>}
+    </div>}
+  </div>
+  {!compact && <figcaption>
+    <span>{chart.count === 1 ? '1 observación con valor' : `${chart.count} observaciones con valor`} · {chart.first.period}{chart.first !== chart.last && <> — {chart.last.period}</>}. {chart.low === chart.high ? `Valor: ${series.formatAxis(chart.low)}.` : `Entre ${series.formatAxis(chart.low)} y ${series.formatAxis(chart.high)}.`}</span>
+    <div class="explorer" data-explorer hidden>
+      <label>Periodo
+        <select aria-label={`Periodo de ${series.label}`}>
+          {points.map(point => <option data-x={point.x} data-y={point.y} data-value={point.displayValue} data-state={point.state} selected={point === latest}>{point.period}</option>)}
+        </select>
+      </label>
+      <output></output>
+    </div>
+    {chart.hasGaps && <span>La línea se interrumpe cuando falta un valor.</span>}
+    {(hasDerived || hasPending) && <span class="legend">
+      {hasDerived && <span><i class="legend-point derived" aria-hidden="true"></i> {markers.find(point => point.tone === 'derived')?.state}</span>}
+      {hasPending && <span><i class="legend-point pending" aria-hidden="true"></i> {markers.find(point => point.tone === 'pending')?.state}</span>}
+    </span>}
+  </figcaption>}
+</figure> : <p class:list={['chart-empty', { 'empty-compact': compact }]}>{compact ? 'Histórico sin valores numéricos' : 'El histórico disponible carece de valores numéricos para este indicador.'}</p>}
+
+<script>
+  for (const chart of document.querySelectorAll<HTMLElement>('[data-series-chart]')) {
+    const plot = chart.querySelector<HTMLElement>('[data-plot]');
+    const selection = chart.querySelector<HTMLElement>('[data-selection]');
+    const explorer = chart.querySelector<HTMLElement>('[data-explorer]');
+    const select = explorer?.querySelector('select');
+    const output = explorer?.querySelector('output');
+    if (!plot || !selection || !explorer || !select || !output) continue;
+    const points = [...select.options];
+    const coordinates = points.map(point => Number(point.dataset.x));
+
+    const show = (index: number) => {
+      const point = points[index];
+      const reading = `${point.dataset.value} · ${point.dataset.state}`;
+      select.selectedIndex = index;
+      if (output.value !== reading) output.value = reading;
+      selection.style.setProperty('--x', point.dataset.x + '%');
+      selection.style.setProperty('--y', point.dataset.y + '%');
+      selection.hidden = false;
+    };
+
+    const selectNearest = (event: PointerEvent) => {
+      const bounds = plot.getBoundingClientRect();
+      const position = (event.clientX - bounds.left) / bounds.width * 100;
+      const nearest = coordinates.reduce((best, x, index) =>
+        Math.abs(x - position) < Math.abs(coordinates[best] - position) ? index : best, 0);
+      if (nearest !== select.selectedIndex) show(nearest);
+    };
+
+    select.addEventListener('change', () => show(select.selectedIndex));
+    plot.addEventListener('pointermove', event => {
+      if (event.pointerType === 'mouse') selectNearest(event);
+    });
+    plot.addEventListener('pointerup', selectNearest);
+    explorer.hidden = false;
+    chart.dataset.ready = '';
+    show(select.selectedIndex);
+  }
+</script>
+
+<style>
+  .chart { margin: 0; min-width: 0; }
+  .chart-body { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: .6rem; }
+  .compact .chart-body { display: block; }
+  .plot { position: relative; min-width: 0; height: clamp(9rem, 23vw, 16rem); }
+  .compact .plot { height: 3.3rem; }
+  .plot svg { display: block; width: 100%; height: 100%; }
+  .guide, .trend { vector-effect: non-scaling-stroke; }
+  .guide { stroke: var(--border-default); }
+  .compact .guide { opacity: .65; }
+  .trend { fill: none; stroke: var(--color-accent-hover); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .area { fill: var(--color-accent-soft); }
+  .scale { display: grid; color: var(--text-secondary); font: var(--text-xs)/1 var(--font-mono); text-align: right; }
+  .scale span { grid-area: 1 / 1; position: relative; top: var(--at); height: max-content; transform: translateY(-50%); }
+  .period-axis { grid-column: 2; display: flex; justify-content: space-between; gap: .5rem; color: var(--text-secondary); font: var(--text-xs)/1.4 var(--font-mono); }
+  .period-axis span:only-child { margin-inline: auto; }
+  .point, .legend-point { box-sizing: border-box; display: inline-block; width: .56rem; height: .56rem; border: 2px solid var(--color-accent-hover); border-radius: 50%; background: var(--surface-default); }
+  .point { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); pointer-events: none; }
+  .compact .point { width: .42rem; height: .42rem; }
+  .derived { border-color: var(--color-derived); }
+  .pending { border-color: var(--color-warning); border-radius: 0; }
+  figcaption, .chart-empty { color: var(--text-secondary); font-size: var(--text-sm); }
+  figcaption { display: flex; flex-wrap: wrap; gap: .25rem .65rem; margin-top: .85rem; }
+  [data-ready] .plot { cursor: crosshair; }
+  .selection { position: absolute; inset-block: 0; left: var(--x); border-left: 1px dashed var(--color-accent-hover); pointer-events: none; }
+  .selection::after { content: ''; position: absolute; top: var(--y); left: -1px; width: .55rem; height: .55rem; border: 2px solid var(--page-bg); border-radius: 50%; background: var(--color-accent-hover); transform: translate(-50%, -50%); }
+  .explorer:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; width: 100%; }
+  .explorer label { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+  .explorer select { min-height: 2.75rem; max-width: 100%; padding-inline: .4rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-default); color: var(--text-primary); font: inherit; }
+  .explorer output { color: var(--text-primary); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; width: 100%; }
+  .empty-compact { margin: 0; min-height: 3.3rem; display: flex; align-items: center; }
+</style>

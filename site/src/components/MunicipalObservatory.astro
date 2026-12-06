@@ -1,94 +1,142 @@
 ---
-import MunicipalIndicatorChart from './MunicipalIndicatorChart.astro';
-import { captureAt, downloadPath, indicatorIds, indicators, latestObservation, preservedAt, snapshot, states, type Observation } from '../lib/data/observatorio';
-import { formatPeriod, formatValue } from '../lib/presentation/observatorio';
+import { captureAt, downloadPath, indicators, latestObservation, preservedAt, snapshot, states, type Indicator, type Observation } from '../lib/data/observatorio';
+import { formatPeriod, formatValue, observationTime } from '../lib/presentation/observatorio';
+import { yearOverYear, type StatisticsLink, type StatisticsPoint, type StatisticsSeries } from '../lib/presentation/statistics';
+import StatisticsCard from './statistics/StatisticsCard.astro';
+import StatisticsDetail from './statistics/StatisticsDetail.astro';
+import StatisticsLinks from './statistics/StatisticsLinks.astro';
 
 interface Props { code: string }
 const { code } = Astro.props;
 const cutDate = preservedAt ? new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(preservedAt)) : null;
-const displayMissing = (row: Observation) =>
-  row[2] === 'suprimido' ? (row[3] ?? 'Suprimido') : row[2] === 'pendiente_fuente' ? 'Pendiente' : 'Sin dato';
+const downloads: StatisticsLink[] = (['csv', 'json'] as const).map(format => ({
+  label: `Descargar ${format.toUpperCase()}`,
+  href: downloadPath(code, format),
+  filename: `infocs-${code}-series.${format}`,
+}));
+const rentMethod = 'Valores medios netos en euros nominales. Cuando figura «Asignado por el INE», el valor procede de la regla de asignación de la edición del Atlas.';
+const rentLink = { href: snapshot.adrh_methodology_url, label: 'Metodología del Atlas de distribución de renta' };
+const groups: { id: string; label: string; indicators: Indicator[] }[] = [
+  { id: 'demografia', label: 'Demografía', indicators: ['poblacion'] },
+  { id: 'renta', label: 'Renta', indicators: ['renta-media', 'renta-hogar'] },
+  { id: 'empleo', label: 'Empleo', indicators: ['paro-registrado'] },
+];
+const featured: Indicator[] = ['poblacion', 'renta-media', 'renta-hogar', 'paro-registrado'];
+const methodology: Record<Indicator, Pick<StatisticsSeries, 'interval' | 'methodology' | 'methodLink'>> = {
+  poblacion: { interval: 12, methodology: 'Cifras oficiales del padrón del INE a 1 de enero, en habitantes.' },
+  'renta-media': { interval: 12, methodology: rentMethod, methodLink: rentLink },
+  'renta-hogar': { interval: 12, methodology: rentMethod, methodLink: rentLink },
+  'paro-registrado': { interval: 1, methodology: 'Recuento mensual de personas registradas en el SEPE. La marca «<5» se conserva como supresión, sin valor numérico.' },
+};
+
+function point(row: Observation, id: Indicator): StatisticsPoint {
+  const [period, value, status, original] = row;
+  const displayValue = value !== null ? formatValue(value, id)
+    : status === 'suprimido' ? (original ?? 'Suprimido')
+      : status === 'pendiente_fuente' ? 'Pendiente' : 'Sin dato';
+  const tone = status === 'asignado' ? 'derived'
+    : status === 'naturaleza_pendiente' ? 'pending' : status !== 'directo' ? 'limited' : undefined;
+  return {
+    time: observationTime(period), period: formatPeriod(period, id),
+    shortPeriod: formatPeriod(period, id, true), value, displayValue,
+    state: states[status], tone, outsideArchive: status === 'periodo_no_publicado_en_archivo',
+    comparable: status === 'directo',
+  };
+}
+
+const series = new Map(groups.flatMap(group => group.indicators.map(id => {
+  const indicator = indicators[id];
+  const latest = latestObservation(code, id);
+  const capture = captureAt(latest[4]);
+  const current = point(latest, id);
+  const history = snapshot.municipalities[code][id].map(row => point(row, id));
+  const model: StatisticsSeries = {
+    id, label: indicator.label, unit: indicator.unit,
+    current, history, variation: yearOverYear(current, history, 12),
+    formatAxis: value => formatValue(value, id),
+    source: capture ? { label: indicator.source, href: capture.documentation } : null,
+    ...methodology[id],
+  };
+  return [id, model] as const;
+})));
+const anchor = (id: string) => `indicator-${id}`;
 ---
 <section class="page-section observatory" aria-labelledby="observatorio" data-pagefind-ignore="all">
   <header class="observatory-header">
     <div>
-      <h2 id="observatorio">Contexto socioeconómico</h2>
-      <p class="cut" title={`Generación ${snapshot.generation}`}>Corte M17 <code>{snapshot.cut_id.slice(0, 12)}</code>{cutDate && <> · Originales conservados el <time datetime={preservedAt}>{cutDate}</time></>}</p>
+      <h2 id="observatorio">Observatorio municipal</h2>
+      <p class="intro">Contexto socioeconómico del municipio a partir de las series oficiales de población, renta y empleo.</p>
     </div>
-    <div class="downloads" aria-label="Descargas de todas las series del municipio">
-      <a class="source-link" href={downloadPath(code, 'csv')} download={`infocs-${code}-series.csv`}>Descargar CSV</a>
-      <a class="source-link" href={downloadPath(code, 'json')} download={`infocs-${code}-series.json`}>Descargar JSON</a>
+    <div class="edition">
+      {cutDate && <p class="cut">Originales conservados el <time datetime={preservedAt}>{cutDate}</time></p>}
+      <a href="#observatorio-metodologia">Fuentes y metodología</a>
+      <StatisticsLinks links={downloads} label="Descargas de todas las series del municipio" />
     </div>
   </header>
 
-  <div class="indicator-grid">
-    {indicatorIds.map(id => {
-      const indicator = indicators[id];
-      const latest = latestObservation(code, id);
-      const [period, value, status, , source] = latest;
-      const capture = captureAt(source);
-      const history = snapshot.municipalities[code][id];
-      return <article class="surface-panel indicator" aria-labelledby={`indicator-${id}`}>
-        <h3 id={`indicator-${id}`}>{indicator.label}</h3>
-        <div class="indicator-fact">
-          <strong>{value === null ? displayMissing(latest) : formatValue(value, id)}</strong>
-          <span>{formatPeriod(period, id)} · {indicator.unit}</span>
-        </div>
-        <p class:list={['indicator-state', { special: status !== 'directo' }]}>{states[status]}</p>
-        <MunicipalIndicatorChart {id} label={indicator.label} rows={history} />
-        {capture && <a class="source text-link" href={capture.documentation}>{indicator.source}</a>}
-        <details>
-          <summary>Ver tabla histórica <span>({history.length} periodos)</span></summary>
-          <table>
-            <caption class="visually-hidden">{indicator.label} · {indicator.unit}</caption>
-            <thead><tr><th scope="col">Periodo</th><th scope="col">Valor</th><th scope="col">Estado</th></tr></thead>
-            <tbody>{[...history].reverse().map(row => <tr>
-              <th scope="row">{formatPeriod(row[0], id, true)}</th>
-              <td>{row[1] === null ? displayMissing(row) : formatValue(row[1], id)}</td>
-              <td>{states[row[2]]}</td>
-            </tr>)}</tbody>
-          </table>
-        </details>
-      </article>;
-    })}
-  </div>
+  <section class="summary" aria-labelledby="observatorio-esencial">
+    <h3 id="observatorio-esencial">Lo esencial</h3>
+    <p>Último periodo de cada indicador en el corte publicado.</p>
+    <ul class="indicator-grid">{featured.map(id => {
+      const model = series.get(id);
+      return model && <StatisticsCard series={model} href={`#${anchor(id)}`} />;
+    })}</ul>
+  </section>
 
-  <details class="surface-panel methodology">
-    <summary>Fuentes y metodología</summary>
-    <ul>
-      <li><strong>Población.</strong> Cifras oficiales del padrón del INE a 1 de enero, en habitantes.</li>
-      <li><strong>Renta.</strong> Valores medios netos en euros nominales. Cuando figura «Asignado por el INE», el valor procede de la regla de asignación de la edición del Atlas. <a href={snapshot.adrh_methodology_url}>Metodología del Atlas de distribución de renta</a>.</li>
-      <li><strong>Paro registrado.</strong> Recuento mensual de personas registradas en el SEPE. La marca «&lt;5» se conserva como supresión, sin valor numérico.</li>
-      <li><strong>Series.</strong> Cada punto representa un dato disponible de la fuente oficial. Las tablas y descargas conservan también los periodos sin valor y su estado.</li>
-    </ul>
-  </details>
+  <section class="explore" aria-labelledby="observatorio-series">
+    <header class="explore-header">
+      <h3 id="observatorio-series">Evolución por indicador</h3>
+      <nav aria-label="Temas del observatorio">
+        <ul>{groups.map(group => <li><a href={`#observatorio-${group.id}`}>{group.label}</a></li>)}</ul>
+      </nav>
+    </header>
+    {groups.map(group => <section class="group" aria-labelledby={`observatorio-${group.id}`}>
+      <h4 id={`observatorio-${group.id}`}>{group.label}</h4>
+      <div class="series-grid">{group.indicators.map(id => {
+        const model = series.get(id);
+        return model && <StatisticsDetail series={model} anchor={anchor(id)} {downloads} />;
+      })}</div>
+    </section>)}
+  </section>
+
+  <section class="methodology surface-panel" aria-labelledby="observatorio-metodologia">
+    <h3 id="observatorio-metodologia">Fuentes y metodología</h3>
+    <p>Las líneas enlazan observaciones consecutivas de la misma serie. Los periodos sin valor y su estado se conservan en las tablas y descargas. Cada gráfico usa su propia escala.</p>
+    <p>La variación interanual compara datos directos del mismo indicador y periodo del año anterior, con una base distinta de cero. Las fichas muestran ambos valores y la fórmula.</p>
+    <details class="cut">
+      <summary>Identificación del corte M17</summary>
+      <p>Identificador <code>{snapshot.cut_id}</code></p>
+      <p>Generación <code>{snapshot.generation}</code></p>
+    </details>
+    <StatisticsLinks links={downloads} label="Descargas de todas las series del municipio" />
+  </section>
 </section>
 <style>
-  .observatory-header { display: flex; justify-content: space-between; gap: .75rem 1.2rem; flex-wrap: wrap; align-items: end; margin-bottom: var(--space-4); }
-  .observatory-header h2 { margin: 0 0 .25rem; }
+  .observatory-header { display: grid; gap: 1rem; padding: clamp(1rem, 3vw, 1.9rem); border: 1px solid var(--border-default); border-inline-start: 4px solid var(--color-accent); border-radius: var(--radius-md); background: linear-gradient(110deg, var(--color-accent-soft), transparent 70%), var(--surface-default); }
+  .observatory-header h2 { margin: 0; font-size: clamp(1.85rem, 4.5vw, 3.3rem); line-height: 1.02; letter-spacing: -.05em; }
+  .intro { max-width: 38ch; margin: .7rem 0 0; color: var(--text-secondary); font-size: clamp(1rem, 2vw, 1.2rem); }
+  .edition { display: grid; gap: .3rem; align-content: center; min-width: 0; }
+  .edition > a { justify-self: start; padding-block: .32rem; font-size: var(--text-sm); }
   .cut { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); }
-  .cut code { font-size: .9em; }
-  .downloads { display: flex; gap: .45rem; flex-wrap: wrap; }
-  .downloads a { display: inline-flex; align-items: center; min-height: 2.75rem; }
-  .indicator-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4); }
-  @media (min-width: 52rem) { .indicator-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .indicator { display: grid; grid-template-rows: auto auto auto 1fr auto auto; gap: .45rem; min-width: 0; }
-  .indicator h3 { margin: 0; font-size: var(--text-md); }
-  .indicator-fact { display: flex; flex-direction: column; gap: .15rem; }
-  .indicator-fact strong { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
-  .indicator-fact span, .indicator-state, .source, summary span { color: var(--text-secondary); font-size: var(--text-sm); }
-  .indicator-state { margin: 0; }
-  .indicator-state.special { font-weight: 650; color: var(--color-accent-hover); }
-  .source { justify-self: start; color: var(--color-accent-hover); }
-  .indicator details { border-top: 1px solid var(--border-default); }
-  summary { padding-block: .6rem; cursor: pointer; color: var(--color-accent-hover); }
-  summary span { font-weight: 400; }
-  table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-  th, td { padding: .3rem .2rem; border-bottom: 1px solid var(--border-default); vertical-align: top; text-align: left; }
-  td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; }
-  tbody th { font-weight: 500; }
-  .methodology { margin-top: var(--space-4); }
-  .methodology summary { padding: 0; }
-  .methodology ul { padding-inline-start: 1.25rem; margin-bottom: 0; }
-  .methodology li + li { margin-top: .35rem; }
+  .cut code { color: var(--text-primary); }
+  .methodology .cut { margin-bottom: .8rem; }
+  .cut summary { cursor: pointer; color: var(--color-accent-hover); }
+  .summary, .explore, .methodology { margin-top: clamp(1.85rem, 4vw, 3rem); }
+  h3 { margin: 0; font-size: clamp(1.45rem, 3vw, 2.05rem); line-height: 1.1; letter-spacing: -.035em; }
+  .summary p, .methodology p { margin: .5rem 0 1rem; color: var(--text-secondary); }
+  .indicator-grid, nav ul { list-style: none; margin: 0; padding: 0; }
+  .indicator-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+  .explore-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .6rem 1rem; padding-top: 1rem; border-top: 2px solid var(--border-strong); }
+  nav ul { display: flex; flex-wrap: wrap; gap: .4rem; }
+  nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .25rem .65rem; background: var(--surface-default); border: 1px solid var(--border-default); border-radius: var(--radius-sm); font-weight: 600; font-size: var(--text-sm); }
+  .group { display: grid; gap: .65rem; margin-top: 1.45rem; }
+  .group h4 { margin: 0; color: var(--text-secondary); font-size: var(--text-md); }
+  .series-grid { display: grid; gap: .85rem; }
+  h2, h3, h4 { scroll-margin-top: 5rem; }
+  @media (min-width: 38rem) { .indicator-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 65rem) { .indicator-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 52rem) {
+    .observatory-header { grid-template-columns: 1fr auto; }
+    .edition { padding-inline-start: 1.35rem; border-inline-start: 1px solid var(--border-strong); }
+  }
 </style>

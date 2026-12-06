@@ -1,0 +1,26 @@
+---
+import type { StatisticsPoint, YearOverYear } from '../../lib/presentation/statistics';
+
+interface Props { point: StatisticsPoint; unit: string; variation?: YearOverYear }
+const { point, unit, variation } = Astro.props;
+---
+<div class="reading">
+  <strong class:list={{ missing: point.value === null }}>{point.displayValue}</strong>
+  <span class="unit">{unit}</span>
+  <div class="meta"><span class="period">{point.period}</span><span class:list={['state', point.tone]}>{point.state}</span></div>
+  {variation && <span class="variation"><b>{variation.label}</b> interanual</span>}
+</div>
+
+<style>
+  .reading { display: grid; align-content: start; gap: .22rem; }
+  strong { font-size: var(--statistics-value-size, clamp(1.95rem, 3.8vw, 2.85rem)); line-height: 1; letter-spacing: -.055em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  strong.missing { font-size: var(--statistics-missing-size, 1.65rem); letter-spacing: -.035em; }
+  .unit { font-size: var(--text-sm); color: var(--text-secondary); }
+  .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .55rem; margin-block-start: .45rem; font-size: var(--text-xs); }
+  .period { font-family: var(--font-mono); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: .18rem .34rem; }
+  .variation { margin-top: .2rem; color: var(--text-secondary); font-size: var(--text-sm); }
+  .variation b { color: var(--color-accent-hover); font-variant-numeric: tabular-nums; }
+  .state { color: var(--text-secondary); }
+  .derived { color: var(--color-derived); font-weight: 650; }
+  .pending, .limited { color: var(--color-warning); font-weight: 650; }
+</style>

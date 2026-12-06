@@ -1,0 +1,36 @@
+---
+import type { StatisticsSeries } from '../../lib/presentation/statistics';
+import StatisticsChart from './StatisticsChart.astro';
+import StatisticsReading from './StatisticsReading.astro';
+
+interface Props { series: StatisticsSeries; href: string }
+const { series, href } = Astro.props;
+---
+<li>
+  <a class="card" {href}>
+    <span class="card-label">
+      {series.label}
+      <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M12 5v13m-5-5 5 5 5-5" />
+      </svg>
+    </span>
+    <StatisticsReading point={series.current} unit={series.unit} variation={series.variation} />
+    <div class="card-chart"><StatisticsChart {series} compact /></div>
+    <span class="visually-hidden">Ver evolución y fuente</span>
+  </a>
+</li>
+
+<style>
+  li { min-width: 0; }
+  .card { position: relative; display: grid; grid-template-rows: minmax(2.6em, auto) 1fr auto; gap: .7rem; height: 100%; padding: 1rem; border: 1px solid var(--border-default); border-top: 2px solid var(--color-accent); border-radius: var(--radius-md); background: var(--surface-default); color: var(--text-primary); text-decoration: none; }
+  .card:hover, .card:focus-visible { background: var(--surface-raised); border-color: var(--color-accent); color: var(--text-primary); }
+  .card-label { align-self: start; display: flex; align-items: start; justify-content: space-between; gap: .4rem; font-weight: 650; line-height: 1.2; }
+  .card:hover .card-label { text-decoration: underline; }
+  .arrow { flex: 0 0 1.6rem; width: 1.6rem; height: 1.6rem; color: var(--color-accent-hover); background: var(--color-accent-soft); border-radius: 50%; }
+  .card:is(:hover, :focus-visible) .arrow { color: var(--color-text-on-accent); background: var(--color-accent); }
+  @media (max-width: 37.99rem) {
+    .card { grid-template: auto 1fr / minmax(0, 1.25fr) minmax(0, 1fr); align-items: end; gap: .5rem .85rem; }
+    .card-label { grid-column: 1 / -1; }
+    .card-chart { margin-bottom: .3rem; }
+  }
+</style>
