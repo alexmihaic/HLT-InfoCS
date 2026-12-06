@@ -5,8 +5,8 @@ import StatisticsReading from './StatisticsReading.astro';
 import StatisticsTable from './StatisticsTable.astro';
 import StatisticsLinks from './StatisticsLinks.astro';
 
-interface Props { series: StatisticsSeries; anchor: string; downloads: StatisticsLink[] }
-const { series, anchor, downloads } = Astro.props;
+interface Props { series: StatisticsSeries; anchor: string; downloads: StatisticsLink[]; downloadLabel?: string }
+const { series, anchor, downloads, downloadLabel = "Descargas de todas las series del municipio" } = Astro.props;
 ---
 <article class="detail" id={anchor} tabindex="-1" aria-labelledby={anchor + '-title'}>
   <header>
@@ -22,7 +22,7 @@ const { series, anchor, downloads } = Astro.props;
     <p>{series.methodology}{series.methodLink && <> <a href={series.methodLink.href}>{series.methodLink.label}</a>.</>}</p>
   </div>
   <StatisticsTable {series} />
-  <StatisticsLinks links={downloads} label="Descargas de todas las series del municipio" />
+  <StatisticsLinks links={downloads} label={downloadLabel} />
 </article>
 
 <style>

@@ -1,0 +1,51 @@
+
+import { financeSource, municipalDebt } from '../data/municipalFinance';
+import { observationTime } from './observatorio';
+import { yearOverYear, type StatisticsPoint, type StatisticsSeries } from './statistics';
+
+const euros = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, useGrouping: 'always' });
+const integer = new Intl.NumberFormat('es-ES', { useGrouping: 'always' });
+const formatEuro = (value: number) => euros.format(value) + ' €';
+
+export function financeSeries(code: string): StatisticsSeries[] {
+  const history = municipalDebt(code);
+  const recent = history.at(-1)!;
+  const debtMethod = 'Saldo de deuda viva del ayuntamiento a 31 de diciembre según el Protocolo de Déficit Excesivo. Los informes consultados publican miles de euros. InfoCs multiplica por 1.000 y conserva la precisión de origen.';
+  const population = recent.poblacion_ine;
+  const detail = population === null
+    ? 'El último ejercicio carece de padrón directo compatible.'
+    : `Para ${recent.ejercicio}, ${formatEuro(recent.deuda_eur)} ÷ ${integer.format(population)} habitantes (1 de enero de ${recent.ejercicio}). El resultado se redondea a céntimos.`;
+  return (['deuda-viva', 'deuda-por-habitante'] as const).map(id => {
+    const perResident = id === 'deuda-por-habitante';
+    const observations: StatisticsPoint[] = history.map(row => {
+      const value = perResident ? row.deuda_por_habitante_eur : row.deuda_eur;
+      return {
+        time: observationTime(row.ejercicio),
+        period: '31 de diciembre de ' + row.ejercicio,
+        shortPeriod: row.ejercicio,
+        value,
+        displayValue: value === null ? 'Sin dato' : formatEuro(value),
+        state: value === null ? 'Sin padrón compatible' : perResident ? 'Cálculo de InfoCs' : 'Dato oficial',
+        tone: value === null ? 'limited' : undefined,
+        comparable: !perResident,
+      };
+    });
+    const current = observations.at(-1)!;
+    return {
+      id,
+      label: perResident ? 'Deuda por habitante' : 'Deuda viva municipal',
+      unit: perResident ? 'euros por habitante' : 'euros',
+      current,
+      history: observations,
+      interval: 12,
+      areaRequiresZero: true,
+      variation: yearOverYear(current, observations, 12),
+      formatAxis: formatEuro,
+      methodology: perResident ? 'Deuda viva en euros dividida por el padrón oficial a 1 de enero del mismo ejercicio. ' + detail : debtMethod,
+      source: { label: 'Ministerio de Hacienda · Informe de ' + recent.ejercicio, href: recent.informe_hacienda },
+      methodLink: perResident && recent.fuente_poblacion
+        ? { label: 'Padrón del INE', href: recent.fuente_poblacion }
+        : { label: 'Ficha de la estadística', href: financeSource.catalogue },
+    };
+  });
+}
