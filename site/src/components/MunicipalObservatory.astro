@@ -7,6 +7,7 @@ import { financeSeries } from '../lib/presentation/municipalFinance';
 import { liquidationCoverage, liquidationCoverageTotal } from '../lib/data/municipalLiquidation';
 import { liquidationSeries } from '../lib/presentation/municipalLiquidation';
 import { municipalityByCode } from '../lib/data/municipalities';
+import MunicipalEmployment from './statistics/MunicipalEmployment.astro';
 import MunicipalHousing from './statistics/MunicipalHousing.astro';
 import FunctionalSpending from './statistics/FunctionalSpending.astro';
 import StatisticsCard from './statistics/StatisticsCard.astro';
@@ -38,7 +39,7 @@ const rentLink = { href: snapshot.adrh_methodology_url, label: 'Metodología del
 const groups: { id: string; label: string; indicators: Indicator[] }[] = [
   { id: 'demografia', label: 'Demografía', indicators: ['poblacion'] },
   { id: 'renta', label: 'Renta', indicators: ['renta-media', 'renta-hogar'] },
-  { id: 'empleo', label: 'Empleo', indicators: ['paro-registrado'] },
+  { id: 'empleo', label: 'Paro registrado', indicators: ['paro-registrado'] },
 ];
 const featured: Indicator[] = ['poblacion', 'renta-media', 'renta-hogar', 'paro-registrado'];
 const methodology: Record<Indicator, Pick<StatisticsSeries, 'interval' | 'methodology' | 'methodLink'>> = {
@@ -106,7 +107,7 @@ const anchor = (id: string) => `indicator-${id}`;
     <header class="explore-header">
       <h3 id="observatorio-series">Evolución por indicador</h3>
       <nav aria-label="Temas del observatorio">
-        <ul>{groups.map(group => <li><a href={`#observatorio-${group.id}`}>{group.label}</a></li>)}<li><a href="#observatorio-vivienda">Vivienda</a></li><li><a href="#observatorio-dinero-publico">Dinero público</a></li></ul>
+        <ul>{groups.map(group => <li><a href={`#observatorio-${group.id}`}>{group.label}</a></li>)}<li><a href="#observatorio-actividad-empleo">Actividad económica y empleo</a></li><li><a href="#observatorio-vivienda">Vivienda</a></li><li><a href="#observatorio-dinero-publico">Dinero público</a></li></ul>
       </nav>
     </header>
     {groups.map(group => <section class="group" aria-labelledby={`observatorio-${group.id}`}>
@@ -117,6 +118,8 @@ const anchor = (id: string) => `indicator-${id}`;
       })}</div>
     </section>)}
   </section>
+
+  <MunicipalEmployment {code} />
 
   <MunicipalHousing {code} />
 

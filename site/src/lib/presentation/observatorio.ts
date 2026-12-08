@@ -1,4 +1,4 @@
-import { type Indicator } from '../data/observatorio';
+import type { Indicator } from '../data/observatorio';
 
 const integer = new Intl.NumberFormat('es-ES', { useGrouping: 'always' });
 const shortMonth = new Intl.DateTimeFormat('es-ES', { month: 'short', year: 'numeric', timeZone: 'UTC' });

@@ -49,7 +49,7 @@ const hasPending = markers.some(point => point.tone === 'pending');
       </label>
       <output></output>
     </div>
-    {chart.hasGaps && <span>La línea se interrumpe cuando falta un valor.</span>}
+    {chart.hasGaps && <span>La línea se interrumpe cuando falta un valor o cambia la comparabilidad.</span>}
     {(hasDerived || hasPending) && <span class="legend">
       {hasDerived && <span><i class="legend-point derived" aria-hidden="true"></i> {markers.find(point => point.tone === 'derived')?.state}</span>}
       {hasPending && <span><i class="legend-point pending" aria-hidden="true"></i> {markers.find(point => point.tone === 'pending')?.state}</span>}
