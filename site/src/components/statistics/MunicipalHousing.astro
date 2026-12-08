@@ -1,0 +1,53 @@
+---
+import { housingCoverage, housingIndicators } from '../../lib/data/municipalHousing';
+import { housingPeriod, housingSeries } from '../../lib/presentation/municipalHousing';
+import StatisticsCard from './StatisticsCard.astro';
+import StatisticsDetail from './StatisticsDetail.astro';
+import StatisticsLinks from './StatisticsLinks.astro';
+
+interface Props { code: string }
+const { code } = Astro.props;
+const series = housingSeries(code);
+const downloads = (['csv', 'json'] as const).map(format => ({
+  label: 'Vivienda en ' + format.toUpperCase(),
+  href: `/municipios/${code}/observatorio/vivienda/series.${format}`,
+  filename: `infocs-${code}-vivienda.${format}`,
+}));
+const anchor = (id: string) => 'indicator-vivienda-' + id;
+---
+<section class="housing" aria-labelledby="observatorio-vivienda">
+  <header>
+    <div>
+      <h3 id="observatorio-vivienda">Vivienda</h3>
+      <p>Alquiler declarado, compraventas, oferta turística en plataformas y parque residencial censado.</p>
+    </div>
+    <StatisticsLinks links={downloads} label="Descargas de vivienda" />
+  </header>
+  <p>El alquiler declarado recoge las rentas de vivienda habitual que figuran en el IRPF. Los precios actuales de los anuncios inmobiliarios son precios de oferta.</p>
+  <ul class="housing-cards">
+    {series.map(item => <StatisticsCard series={item} href={'#' + anchor(item.id)} />)}
+  </ul>
+  <details class="housing-coverage surface-panel">
+    <summary>Cobertura de los últimos datos</summary>
+    <ul>
+      {housingCoverage.map(({ id, last, count }) => <li>
+        {housingIndicators[id].label} · {housingPeriod(last)} · {count} de 135 municipios
+      </li>)}
+    </ul>
+    <p>Las fichas conservan los periodos sin valor y las marcas de origen. Cada indicador utiliza su propio periodo y ámbito.</p>
+  </details>
+  <div class="housing-series">
+    {series.map(item => <StatisticsDetail series={item} anchor={anchor(item.id)} {downloads} downloadLabel="Descargas de vivienda" />)}
+  </div>
+</section>
+<style>
+  .housing { display: grid; gap: .85rem; margin-block: 1.5rem; min-width: 0; }
+  .housing h3 { margin: 0; scroll-margin-block-start: 5rem; }
+  .housing p { margin: .25rem 0 0; color: var(--text-secondary); }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .5rem 1rem; }
+  .housing-cards { list-style: none; padding: 0; margin: 0; display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+  .housing-coverage { padding: .8rem 1rem; }
+  .housing-coverage summary { cursor: pointer; color: var(--color-accent-hover); }
+  .housing-coverage ul { margin-block: .6rem; padding-inline-start: 1.2rem; }
+  .housing-series { display: grid; gap: .8rem; }
+</style>
