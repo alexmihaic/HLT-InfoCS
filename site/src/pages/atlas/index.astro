@@ -1,0 +1,172 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import geography from '../../data/atlas-municipal.json';
+import { atlasDataset, atlasIndicators, defaultIndicator } from '../../lib/data/atlas';
+import { municipalities } from '../../lib/data/municipalities';
+import { atlasBands, atlasClass, atlasValue, availability } from '../../lib/presentation/atlas';
+import { statisticsPeriod } from '../../lib/presentation/statistics';
+import '../../styles/atlas.css';
+
+const { width, height, credit, license, source } = geography;
+const shapes: Record<string, { d: string; center: number[] }> = geography.features;
+if (Object.keys(shapes).length !== municipalities.length || municipalities.some(({ code }) => !shapes[code])) {
+  throw new Error('La cartografía del atlas no coincide con el catálogo INE.');
+}
+
+const data = atlasDataset(defaultIndicator);
+const initial = data.periods.length - 1;
+const period = data.periods[initial];
+const categories = [...new Set(atlasIndicators.map(spec => spec.category))];
+const bands = atlasBands(data.limits, data.digits);
+const indicators = atlasIndicators.filter(spec => spec.category === categories[0]);
+const coverage = municipalities.filter(({ code }) => data.rows[code][initial][0] !== null).length;
+---
+
+<BaseLayout title="Atlas municipal de Castellón" canonicalPath="/atlas/" currentPage="atlas"
+  description="Explora los datos oficiales de los 135 municipios de Castellón en un mapa interactivo.">
+  <div class="atlas" data-atlas>
+    <header class="atlas-heading">
+      <div>
+        <p class="eyebrow">Observatorio territorial</p>
+        <h1>Atlas municipal <span>de Castellón</span></h1>
+        <p class="atlas-intro">Explora los 135 municipios a través de los datos de población, renta, empleo, vivienda y dinero público.</p>
+      </div>
+      <a class="atlas-table-link" href="#atlas-tabla">Consultar la tabla <span aria-hidden="true">↓</span></a>
+    </header>
+
+    <div class="atlas-toolbar" role="group" aria-label="Controles del atlas">
+      <label>Categoría
+        <select data-category>
+          {categories.map(category => <option>{category}</option>)}
+        </select>
+      </label>
+      <label>Indicador
+        <select data-indicator>
+          {indicators.map(({ id, label }) => <option value={id}>{label}</option>)}
+        </select>
+      </label>
+      <label>Periodo
+        <select data-period>
+          {data.periods.slice().reverse().map(key => <option value={key}>{statisticsPeriod(key)}</option>)}
+        </select>
+      </label>
+    </div>
+
+    <div class="atlas-explorer">
+      <section class="atlas-map" data-map-panel aria-label="Mapa de municipios de Castellón">
+        <div class="atlas-map-heading">
+          <div class="atlas-period"><span data-map-period>{statisticsPeriod(period)}</span></div>
+          <h2 data-map-title>{indicators[0].label}</h2>
+        </div>
+        <div class="atlas-map-hints" aria-hidden="true">
+          <span class="atlas-north"><svg width="18" height="22" viewBox="0 0 18 22"><path d="M9 2 15 18 9 15 3 18Z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg> N</span>
+          <span class="atlas-sea">Mar Mediterráneo</span>
+        </div>
+        <svg data-map viewBox={`0 0 ${width} ${height}`} xmlns="http://www.w3.org/2000/svg"
+          tabindex="0" role="group" aria-label="Mapa. Usa las flechas para desplazarlo y los botones para ajustar la vista."
+          data-width={width} data-height={height}>
+          <defs>
+            <pattern id="atlas-suppressed" patternUnits="userSpaceOnUse" width="6" height="6">
+              <path class="atlas-pattern-bg" d="M0 0H6V6H0Z"/><path class="atlas-pattern-line" d="M-1 1L1-1M0 6L6 0M5 7L7 5"/>
+            </pattern>
+            <pattern id="atlas-minimum" patternUnits="userSpaceOnUse" width="5" height="5">
+              <path class="atlas-pattern-bg" d="M0 0H5V5H0Z"/><circle class="atlas-pattern-dot" cx="2.5" cy="2.5" r="0.9"/>
+            </pattern>
+          </defs>
+          <g aria-hidden="true">
+            {municipalities.map(({ code, name }) => (
+              <path class="atlas-shape" id={'atlas-ine-' + code} data-shape={code}
+                data-swatch={atlasClass(data.rows[code][initial], data.limits)} data-center={shapes[code].center.join(',')}
+                d={shapes[code].d} vector-effect="non-scaling-stroke" fill-rule="evenodd">
+                <title>{name} · {atlasValue(data.rows[code][initial], data.digits)} {data.unit}</title>
+              </path>
+            ))}
+            <use class="atlas-selection" data-outline fill="none" aria-hidden="true"/>
+          </g>
+        </svg>
+        <div class="atlas-tooltip" data-tooltip aria-hidden="true" hidden>
+          <strong data-tooltip-name></strong>
+          <span data-tooltip-value></span>
+          <small data-tooltip-state></small>
+        </div>
+        <div class="atlas-map-tools" role="group" aria-label="Zoom del mapa">
+          <button type="button" class="icon-button" data-zoom="in" aria-label="Acercar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+          <button type="button" class="icon-button" data-zoom="out" aria-label="Alejar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <button type="button" class="icon-button" data-zoom="reset" aria-label="Vista completa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+        </div>
+      </section>
+
+      <aside class="atlas-side" aria-label="Selección y leyenda">
+        <form data-search class="atlas-search">
+          <label for="atlas-municipio">Buscar un municipio</label>
+          <div>
+            <input id="atlas-municipio" name="municipio" type="search" list="atlas-municipios" placeholder="Nombre o código INE" required autocomplete="off" />
+            <datalist id="atlas-municipios">
+              {municipalities.map(({ name }) => <option value={name} />)}
+            </datalist>
+            <button type="submit" class="icon-button" aria-label="Localizar municipio"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></button>
+          </div>
+          <p data-search-status class="atlas-search-status" role="status" hidden></p>
+        </form>
+
+        <section class="atlas-context" aria-labelledby="atlas-selection-heading">
+          <p class="atlas-kicker">Municipio seleccionado</p>
+          <div aria-live="polite" aria-atomic="true">
+            <h2 id="atlas-selection-heading" data-selected-name>Elige un municipio</h2>
+            <p data-selected-prompt>Selecciona un municipio en el mapa o búscalo por nombre.</p>
+            <div data-selected-data hidden>
+              <p class="atlas-context-value"><strong data-selected-value></strong> <span data-selected-unit></span></p>
+              <p class="atlas-context-state"><span data-selected-state></span> <span data-selected-period></span></p>
+            </div>
+          </div>
+          <a data-selected-link hidden>Ver ficha municipal <span aria-hidden="true">↗</span></a>
+        </section>
+
+        <section class="atlas-legend" aria-labelledby="atlas-legend-heading">
+          <h2 id="atlas-legend-heading">Escala del mapa</h2>
+          <p class="atlas-unit"><span data-legend-unit>{data.unit}</span> <span aria-hidden="true">·</span> <span data-legend-period>{statisticsPeriod(period)}</span></p>
+          <ul data-legend-bands class="atlas-bands">
+            {bands.map(({ key, label }) => <li><span class="atlas-swatch" data-swatch={key}></span>{label}</li>)}
+          </ul>
+          <ul class="atlas-bands atlas-states">
+            {availability.map(([key, label]) => <li><span class="atlas-swatch" data-swatch={key}></span>{label}</li>)}
+          </ul>
+          <p class="atlas-coverage" data-coverage role="status">{coverage} de {municipalities.length} municipios con cifra</p>
+        </section>
+      </aside>
+    </div>
+
+    <div class="atlas-notes">
+      <p data-note hidden={!data.note}>{data.note}</p>
+      <p>Datos <a data-source href={data.sourceUrl}>{data.source}</a>. La escala agrupa los valores publicados distintos de cero en hasta cinco intervalos por cuantiles, según su distribución en el conjunto de periodos del indicador. Los cortes se mantienen al cambiar de periodo.</p>
+      <p>Cartografía <a href={source}>{credit}</a> <a href={license}>Licencia</a>. Límites simplificados para su visualización.</p>
+    </div>
+    <p class="atlas-error" data-load-error role="alert" hidden></p>
+    <noscript><p>El mapa y la tabla muestran la población del último periodo disponible. Activa JavaScript para explorar otros datos.</p></noscript>
+
+    <details id="atlas-tabla" class="atlas-table" data-atlas-table>
+      <summary>Datos por municipio <span>135 municipios</span></summary>
+      <div class="atlas-table-scroll">
+        <table>
+          <caption data-table-caption>{indicators[0].label} · {statisticsPeriod(period)} · {data.unit}</caption>
+          <thead><tr><th scope="col">Municipio</th><th scope="col">Valor</th><th scope="col">Estado</th><th scope="col" data-table-action hidden>Mapa</th></tr></thead>
+          <tbody>
+            {municipalities.map(({ code, name, variants }) => (
+              <tr data-row={code} data-name={name} data-variants={JSON.stringify(variants)}>
+                <th scope="row"><a href={`/municipios/${code}/`}>{name}</a></th>
+                <td data-value>{atlasValue(data.rows[code][initial], data.digits)}</td>
+                <td data-state>{data.rows[code][initial][1]}</td>
+                <td data-table-action hidden><button type="button" data-locate={code} aria-label={`Localizar ${name} en el mapa`}>Localizar</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+  <script type="application/json" id="atlas-initial" is:inline set:html={JSON.stringify({ data, indicators: atlasIndicators }).replaceAll('<', '\\u003c')} />
+</BaseLayout>
+
+<script>
+  import '../../lib/presentation/atlasBrowser';
+</script>
