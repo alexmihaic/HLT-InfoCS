@@ -7,6 +7,7 @@ import { financeSeries } from '../lib/presentation/municipalFinance';
 import { liquidationCoverage, liquidationCoverageTotal } from '../lib/data/municipalLiquidation';
 import { liquidationSeries } from '../lib/presentation/municipalLiquidation';
 import { municipalityByCode } from '../lib/data/municipalities';
+import MunicipalHousing from './statistics/MunicipalHousing.astro';
 import FunctionalSpending from './statistics/FunctionalSpending.astro';
 import StatisticsCard from './statistics/StatisticsCard.astro';
 import StatisticsDetail from './statistics/StatisticsDetail.astro';
@@ -83,12 +84,12 @@ const anchor = (id: string) => `indicator-${id}`;
   <header class="observatory-header">
     <div>
       <h2 id="observatorio">Observatorio municipal</h2>
-      <p class="intro">Contexto socioeconómico del municipio a partir de las series oficiales de población, renta, empleo y dinero público.</p>
+      <p class="intro">Contexto socioeconómico del municipio a partir de las series oficiales de población, renta, empleo, vivienda y dinero público.</p>
     </div>
     <div class="edition">
       {cutDate && <p class="cut">Originales conservados el <time datetime={preservedAt}>{cutDate}</time></p>}
       <a href="#observatorio-metodologia">Fuentes y metodología</a>
-      <StatisticsLinks links={downloads} label="Descargas de todas las series del municipio" />
+      <StatisticsLinks links={downloads} label="Descargas de población, renta y empleo" />
     </div>
   </header>
 
@@ -105,7 +106,7 @@ const anchor = (id: string) => `indicator-${id}`;
     <header class="explore-header">
       <h3 id="observatorio-series">Evolución por indicador</h3>
       <nav aria-label="Temas del observatorio">
-        <ul>{groups.map(group => <li><a href={`#observatorio-${group.id}`}>{group.label}</a></li>)}<li><a href="#observatorio-dinero-publico">Dinero público</a></li></ul>
+        <ul>{groups.map(group => <li><a href={`#observatorio-${group.id}`}>{group.label}</a></li>)}<li><a href="#observatorio-vivienda">Vivienda</a></li><li><a href="#observatorio-dinero-publico">Dinero público</a></li></ul>
       </nav>
     </header>
     {groups.map(group => <section class="group" aria-labelledby={`observatorio-${group.id}`}>
@@ -116,6 +117,8 @@ const anchor = (id: string) => `indicator-${id}`;
       })}</div>
     </section>)}
   </section>
+
+  <MunicipalHousing {code} />
 
   <section class="money group" aria-labelledby="observatorio-dinero-publico">
     <div class="explore-header">
@@ -156,7 +159,7 @@ const anchor = (id: string) => `indicator-${id}`;
       <p>Identificador <code>{snapshot.cut_id}</code></p>
       <p>Generación <code>{snapshot.generation}</code></p>
     </details>
-    <StatisticsLinks links={downloads} label="Descargas de todas las series del municipio" />
+    <StatisticsLinks links={downloads} label="Descargas de población, renta y empleo" />
   </section>
 </section>
 <style>
