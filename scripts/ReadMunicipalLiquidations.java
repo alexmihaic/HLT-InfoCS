@@ -12,7 +12,8 @@ import java.util.TreeMap;
 // Offline reader. Run with Jackcess on the classpath and an extracted CONPREL ACCDB.
 class ReadMunicipalLiquidations {
     public static void main(String[] args) throws Exception {
-        if (args.length != 1) throw new IllegalArgumentException("Expected one CONPREL ACCDB path");
+        boolean functional = args.length == 2 && args[1].equals("--functional");
+        if (args.length != 1 && !functional) throw new IllegalArgumentException("Expected one CONPREL ACCDB path and optional --functional");
         try (Database db = new DatabaseBuilder(new File(args[0])).setReadOnly(true).open()) {
             Map<BigDecimal, String> municipalityCodes = new HashMap<>();
             Map<String, BigDecimal> entities = new TreeMap<>();
@@ -25,6 +26,11 @@ class ReadMunicipalLiquidations {
                         || municipalityCodes.putIfAbsent(id, ine) != null || entities.putIfAbsent(ine, id) != null) {
                     throw new IllegalStateException("Unexpected inventory entry: " + principal);
                 }
+            }
+
+            if (functional) {
+                readFunctional(db, municipalityCodes);
+                return;
             }
 
             Map<String, BigDecimal> totalChapters = new HashMap<>();
@@ -59,6 +65,38 @@ class ReadMunicipalLiquidations {
                 System.out.printf("%s\t%s\t%s%n", ine, cents(totalChapters.get(ine + ":I")), cents(totalChapters.get(ine + ":G")));
             }
         }
+    }
+
+    private static void readFunctional(Database db, Map<BigDecimal, String> municipalityCodes) throws Exception {
+        Map<String, String> labels = new TreeMap<>();
+        for (Row row : db.getTable("tb_cuentasProgramas")) {
+            String program = row.getString("cdfgr").strip();
+            String label = row.getString("nombre").strip();
+            if (program.matches("[0-9]{1,3}") && (label.isEmpty() || labels.putIfAbsent(program, label) != null)) {
+                throw new IllegalStateException("Unexpected program label: " + program);
+            }
+        }
+
+        Map<String, BigDecimal> amounts = new TreeMap<>();
+        Set<String> seen = new HashSet<>();
+        for (Row row : db.getTable("tb_funcional")) {
+            BigDecimal id = row.getBigDecimal("id");
+            String ine = municipalityCodes.get(id);
+            if (ine == null || !id.equals(row.getBigDecimal("idente"))) continue;
+            String chapter = row.getString("cdcta").strip();
+            String program = row.getString("cdfgr").strip();
+            // The Access table already supplies totals at every functional level.
+            // Use economic chapters only, keeping each functional level independent.
+            if (!chapter.matches("[1-9]") || program.matches("[0-9]{4}")) continue;
+            BigDecimal amount = row.getBigDecimal("importe");
+            String key = ine + ":" + program;
+            if (!labels.containsKey(program) || amount == null || !seen.add(key + ":" + chapter)) {
+                throw new IllegalStateException("Unexpected functional row: " + key + ":" + chapter);
+            }
+            amounts.merge(key, amount, BigDecimal::add);
+        }
+        labels.forEach((code, label) -> System.out.printf("C\t%s\t%s%n", code, label));
+        amounts.forEach((key, amount) -> System.out.printf("M\t%s\t%s%n", key.replace(':', '\t'), cents(amount)));
     }
 
     private static String cents(BigDecimal amount) {

@@ -7,6 +7,7 @@ import { financeSeries } from '../lib/presentation/municipalFinance';
 import { liquidationCoverage, liquidationCoverageTotal } from '../lib/data/municipalLiquidation';
 import { liquidationSeries } from '../lib/presentation/municipalLiquidation';
 import { municipalityByCode } from '../lib/data/municipalities';
+import FunctionalSpending from './statistics/FunctionalSpending.astro';
 import StatisticsCard from './statistics/StatisticsCard.astro';
 import StatisticsDetail from './statistics/StatisticsDetail.astro';
 import StatisticsLinks from './statistics/StatisticsLinks.astro';
@@ -121,6 +122,7 @@ const anchor = (id: string) => `indicator-${id}`;
       <h3 id="observatorio-dinero-publico">Dinero público</h3>
       <StatisticsLinks links={moneyDownloads} label="Descargas de dinero público" />
     </div>
+    <p class="money-note"><a href="#observatorio-gasto-funcional">Ver el gasto por finalidad</a></p>
     <p class="money-note">Deuda viva a cierre de ejercicio · {financeYears.at(0)}–{financeYears.at(-1)} · 135 municipios de Castellón. Origen de los datos: Ministerio de Hacienda.</p>
     <ul class="indicator-grid">{money.map(model => <StatisticsCard series={model} href={`#${anchor(model.id)}`} />)}</ul>
     <p class="money-note">Los informes de 2022 a 2024 redondean a miles de euros. Para 2025 se usa el fichero Excel con su mayor precisión. La variación interanual automática requiere igual precisión de origen.</p>
@@ -136,6 +138,7 @@ const anchor = (id: string) => `indicator-${id}`;
         <div class="series-grid">{liquidation.map(model => <StatisticsDetail series={model} anchor={anchor(model.id)} downloads={liquidationDownloads} downloadLabel="Descargas de liquidaciones" />)}</div>
       </> : <p class="money-note">CONPREL no publica una liquidación de este ayuntamiento en los ejercicios consultados (2022–2024).</p>}
     </section>
+    <FunctionalSpending {code} municipality={municipalityByCode.get(code)?.name ?? code} />
     <details class="surface-panel coverage">
       <summary>Qué cubren estas cifras</summary>
       <p>La deuda viva es un saldo a 31 de diciembre. Las liquidaciones recogen los ingresos y gastos reconocidos del ejercicio. Los presupuestos iniciales recogen las previsiones aprobadas.</p>

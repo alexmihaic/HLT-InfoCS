@@ -1,0 +1,180 @@
+---
+import { functionalClassification, functionalLevels, functionalSpending } from '../../lib/data/municipalFunctionalSpending';
+import { formatEuro } from '../../lib/presentation/municipalFinance';
+import StatisticsLinks from './StatisticsLinks.astro';
+
+interface Props { code: string; municipality: string }
+const { code, municipality } = Astro.props;
+const exercises = functionalSpending(code, municipality).reverse();
+const current = exercises.find(exercise => exercise.functions.length);
+const downloads = (['csv', 'json'] as const).map(format => ({
+  label: 'Desglose en ' + format.toUpperCase(),
+  href: `/municipios/${code}/observatorio/dinero-publico/gasto-funcional.${format}`,
+  filename: `infocs-${code}-gasto-funcional.${format}`,
+}));
+const areaLabels = new Map(exercises.flatMap(exercise => exercise.functions.filter(item => item.code.length === 1)
+  .map(item => [item.code, areaLabel(item.label)] as const)));
+const number = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
+const euros = (cents: number) => formatEuro(cents / 100);
+function percent(share: number | null) {
+  if (share === null) return '—';
+  if (share > 0 && share < 0.1) return '<0,1\u00a0%';
+  return number.format(share) + '\u00a0%';
+}
+const byAmount = (a: {cents: number}, b: {cents: number}) => b.cents - a.cents;
+const changes = [...exercises].reverse();
+
+function areaLabel(label: string) {
+  return label[0] + label.slice(1).toLocaleLowerCase('es');
+}
+---
+<section class="functional group" id="observatorio-gasto-funcional" aria-labelledby="gasto-funcional-titulo" data-functional-spending>
+  <div class="functional-header">
+    <div>
+      <h4 id="gasto-funcional-titulo">¿En qué gasta el dinero mi ayuntamiento?</h4>
+      <p>Gasto liquidado por finalidad en el presupuesto del ayuntamiento. Abre un área para ver sus políticas y grupos de programas.</p>
+    </div>
+    {current && <StatisticsLinks links={downloads} label="Descargas de gasto por finalidad" />}
+  </div>
+  {current ? <>
+    <div class="functional-picker" data-functional-picker hidden>
+      <label for="gasto-funcional-ejercicio">Ejercicio</label>
+      <select id="gasto-funcional-ejercicio">
+        {exercises.map(exercise => <option value={exercise.year} selected={exercise.year === current.year}>
+          {exercise.year}{exercise.functions.length === 0 && ' · Sin dato'}
+        </option>)}
+      </select>
+    </div>
+    {exercises.map(exercise => {
+      const areas = exercise.functions.filter(item => item.code.length === 1).sort(byAmount);
+      const firstTotal = exercise.totalCents;
+      return <section class="functional-panel surface-panel" data-functional-year={exercise.year} aria-label={'Gasto por finalidad en ' + exercise.year}>
+        <div class="functional-year">
+          <h5>{exercise.year}</h5>
+          {firstTotal !== null && <p><span>Gasto total liquidado</span> <strong>{euros(firstTotal)}</strong></p>}
+        </div>
+        {areas.length ? <>
+          <div class="functional-areas">
+            {areas.map(area => {
+              const policies = exercise.functions.filter(item => item.code.length === 2 && item.code.startsWith(area.code)).sort(byAmount);
+              return <details class="functional-area">
+                <summary>
+                  <span class="functional-name">{area.code === '0' ? 'Gasto en deuda pública' : areaLabel(area.label)}</span>
+                  <span class="functional-value">{euros(area.cents)}</span>
+                  <span class="functional-share" aria-label="Porcentaje del gasto total">{percent(area.share)}</span>
+                  <span class="functional-bar" aria-hidden="true"><span style={`--bar:${Math.max(0, Math.min(100, area.share ?? 0))}%`}></span></span>
+                </summary>
+                {area.childDifference !== null && area.childDifference !== 0 &&
+                  <p class="functional-gap">Diferencia entre el área y sus políticas: {euros(area.childDifference)}.</p>}
+                {policies.length ? <div class="functional-table" role="region" aria-label="Desglose del área" tabindex="0"><table>
+                  <caption>Políticas y grupos de programas · {areaLabel(area.label)}</caption>
+                  <thead><tr><th scope="col">Destino</th><th scope="col">Importe</th><th scope="col">% del total</th></tr></thead>
+                  <tbody>
+                    {policies.flatMap(policy => {
+                      const groups = exercise.functions.filter(item => item.code.length === 3 && item.code.startsWith(policy.code));
+                      return [
+                        <tr class="functional-policy">
+                          <th scope="row"><small>{policy.code}</small> {policy.label}
+                            {policy.childDifference !== null && policy.childDifference !== 0 &&
+                              <small class="functional-gap"> · Diferencia con sus grupos: {euros(policy.childDifference)}</small>}
+                          </th>
+                          <td>{euros(policy.cents)}</td><td>{percent(policy.share)}</td>
+                        </tr>,
+                        ...groups.map(group => <tr class="functional-program">
+                          <th scope="row"><small>{group.code}</small> {group.label}</th>
+                          <td>{euros(group.cents)}</td><td>{percent(group.share)}</td>
+                        </tr>),
+                      ];
+                    })}
+                  </tbody>
+                </table></div> : <p class="functional-gap">Sin políticas publicadas para esta área.</p>}
+              </details>;
+            })}
+          </div>
+          {exercise.differences.some(value => value !== null && value !== 0) &&
+            <ul class="functional-gap">{exercise.differences.map((value, i) => value !== null && value !== 0 &&
+              <li>Total liquidado menos la suma por {functionalLevels[i]}: {euros(value)}.</li>)}</ul>}
+          <p class="functional-source"><a href={exercise.source}>Ministerio de Hacienda · {exercise.file}</a></p>
+        </> : <p class="functional-gap">CONPREL no publica un desglose funcional de este ayuntamiento para {exercise.year}.</p>}
+      </section>;
+    })}
+    <details class="functional-history surface-panel">
+      <summary>Evolución por áreas · {changes[0].year}–{changes.at(-1)?.year}</summary>
+      <p>Importes en euros de cada ejercicio. «—» indica que el archivo no recoge un importe para esa área.</p>
+      <div class="functional-table" role="region" aria-label="Importes por ejercicio" tabindex="0"><table>
+        <caption class="visually-hidden">Importes liquidados por área y ejercicio</caption>
+        <thead><tr><th scope="col">Área</th>{changes.map(exercise => <th scope="col">{exercise.year}</th>)}</tr></thead>
+        <tbody>
+          {[...areaLabels].sort(([a],[b]) => a.localeCompare(b, 'es')).map(([id, label]) => <tr>
+            <th scope="row">{label}</th>
+            {changes.map(exercise => {
+              const item = exercise.functions.find(entry => entry.code === id);
+              return <td>{item ? euros(item.cents) : '—'}</td>;
+            })}
+          </tr>)}
+        </tbody>
+      </table></div>
+    </details>
+  </> : <p class="functional-gap">CONPREL no publica un desglose funcional para este ayuntamiento en los ejercicios consultados (2022–2024).</p>}
+  <p class="functional-source">
+    Obligaciones reconocidas netas, agrupadas por finalidad. El porcentaje usa el gasto total liquidado como denominador.
+    El gasto en deuda pública recoge obligaciones reconocidas durante el ejercicio. La deuda viva municipal mide el saldo pendiente al cierre.
+    Las políticas forman parte de sus áreas y los grupos forman parte de sus políticas.
+    <a href={functionalClassification}>Clasificación oficial de gasto en el BOE</a>.
+  </p>
+</section>
+<script>
+  for (const section of document.querySelectorAll<HTMLElement>('[data-functional-spending]')) {
+    const picker = section.querySelector<HTMLElement>('[data-functional-picker]');
+    const select = picker?.querySelector('select');
+    if (!picker || !select) continue;
+    const panels = section.querySelectorAll<HTMLElement>('[data-functional-year]');
+    function show(year: string) {
+      for (const panel of panels) panel.hidden = panel.dataset.functionalYear !== year;
+    }
+    show(select.value);
+    picker.hidden = false;
+    select.addEventListener('change', () => show(select.value));
+  }
+</script>
+<style>
+  .functional { scroll-margin-block-start: 5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; margin-block-start: 2rem; }
+  .functional-header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .7rem 1rem; }
+  .functional h4 { font-size: clamp(1.35rem, 3vw, 2rem); margin: 0 0 .4rem; }
+  .functional p { margin: 0; color: var(--text-secondary); }
+  .functional-picker { display: flex; align-items: center; gap: .65rem; }
+  .functional-picker[hidden], .functional-panel[hidden] { display: none; }
+  .functional-picker select { color: var(--text-primary); background: var(--surface-default); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: .5rem; font: inherit; }
+  .functional-panel, .functional-history { padding: clamp(.8rem, 2.5vw, 1.4rem); min-width: 0; }
+  .functional-year { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .4rem .8rem; }
+  .functional-year h5 { font: 650 1.15rem var(--font-mono); margin: 0; }
+  .functional-year p { display: flex; flex-wrap: wrap; gap: .1rem .5rem; }
+  .functional-value, .functional-year strong, td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .functional-year strong, .functional-value { color: var(--text-primary); }
+  .functional-areas { margin-block: .9rem; }
+  .functional-area { border-top: 1px solid var(--border-default); }
+  .functional-area:last-child { border-bottom: 1px solid var(--border-default); }
+  .functional-area summary { cursor: pointer; display: grid; grid-template-columns: minmax(0,1fr) max-content max-content; column-gap: .7rem; row-gap: .45rem; align-items: baseline; padding-block: .75rem; }
+  .functional-name { font-weight: 650; }
+  .functional-name::before { content: '▸'; display: inline-block; color: var(--color-accent-hover); margin-inline-end: .45rem; }
+  .functional-area[open] .functional-name::before { content: '▾'; }
+  .functional-share { font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--text-secondary); text-align: end; }
+  .functional-bar { grid-column: 1 / -1; height: .42rem; overflow: hidden; border-radius: 1rem; background: var(--surface-raised); }
+  .functional-bar span { display: block; width: var(--bar); height: 100%; background: var(--color-accent); border-radius: inherit; }
+  .functional-history summary { cursor: pointer; color: var(--color-accent-hover); font-weight: 650; }
+  .functional-table { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); margin-block: .35rem .7rem; }
+  caption { text-align: start; color: var(--text-secondary); padding-block: .45rem; }
+  th, td { text-align: start; vertical-align: top; padding: .45rem .25rem; border-bottom: 1px solid var(--border-default); }
+  th:nth-child(n+2), td { text-align: end; }
+  tbody th { font-weight: 500; overflow-wrap: anywhere; }
+  .functional-program th { padding-inline-start: .65rem; color: var(--text-secondary); }
+  small { font-family: var(--font-mono); color: var(--text-secondary); }
+  .functional-history table { min-width: 24rem; }
+  .functional-source, .functional-gap { font-size: var(--text-sm); }
+  @media (max-width: 35rem) {
+    .functional-area summary { grid-template-columns: minmax(0,1fr) max-content; }
+    .functional-name { grid-column: 1 / -1; }
+    .functional-history table { font-size: .75rem; }
+  }
+</style>
