@@ -1,0 +1,73 @@
+---
+import { employmentCoverage, employmentGroups } from '../../lib/data/municipalEmployment';
+import { employmentPeriod, employmentSeries, employmentValue } from '../../lib/presentation/municipalEmployment';
+import StatisticsBreakdown from './StatisticsBreakdown.astro';
+import StatisticsCard from './StatisticsCard.astro';
+import StatisticsDetail from './StatisticsDetail.astro';
+import StatisticsLinks from './StatisticsLinks.astro';
+
+interface Props { code: string }
+const { code } = Astro.props;
+const series = employmentSeries(code);
+const groups = employmentGroups(code);
+const downloads = (['csv', 'json'] as const).map(format => ({
+  label: 'Actividad y empleo en ' + format.toUpperCase(),
+  href: `/municipios/${code}/observatorio/actividad-empleo/series.${format}`,
+  filename: `infocs-${code}-actividad-empleo.${format}`,
+}));
+const anchor = (id: string) => 'indicator-actividad-' + id;
+---
+<section class="employment" aria-labelledby="observatorio-actividad-empleo">
+  <header>
+    <div>
+      <h3 id="observatorio-actividad-empleo">Actividad económica y empleo</h3>
+      <p>Afiliación, contratos, empresas con sede en el municipio y desglose del paro registrado.</p>
+    </div>
+    <StatisticsLinks links={downloads} label="Descargas de actividad económica y empleo" />
+  </header>
+  <ul class="employment-cards">
+    {series.map(item => <StatisticsCard series={item} href={'#' + anchor(item.id)} />)}
+  </ul>
+  <div class="employment-breakdowns">
+    {groups.map(group => <details class="employment-panel surface-panel" id={anchor(group.id)}>
+      <summary><span>{group.label}</span> <small>{employmentPeriod(group.last)}</small></summary>
+      <p>{group.note}</p>
+      {group.total && <>
+        <p>El <a href="#indicator-paro-registrado">indicador general de paro registrado</a> usa el CSV municipal del SEPE. El archivo de desglose por sexo y edad tiene su propia disponibilidad y puede mostrar una ausencia en el mismo mes. Cada vista conserva el valor y el estado de su fuente.</p>
+        <p>Total en el archivo de desglose del SEPE <strong>{employmentValue(group.total)}</strong> · {group.total.estado_texto}.</p>
+      </>}
+      <StatisticsBreakdown unit={group.rows[0].unidad} rows={group.rows.map(row => ({
+        label: row.denominacion, value: row.valor, reading: employmentValue(row), state: row.estado_texto,
+      }))} />
+      <p><a href={group.rows[0].fuente}>{group.rows[0].organismo}</a> · Histórico del desglose en las descargas.</p>
+    </details>)}
+  </div>
+  <details class="employment-panel surface-panel">
+    <summary>Cobertura de los últimos datos</summary>
+    <ul>
+      {employmentCoverage.map(row => <li>{row.label} · {employmentPeriod(row.last)} · {row.count} de 135 con cifra exacta</li>)}
+    </ul>
+    <p>Cuando la fuente publica un mínimo, se muestra con «≥». Las cifras suprimidas y las ausencias quedan fuera de los gráficos y de las variaciones.</p>
+  </details>
+  <div class="employment-series">
+    {series.map(item => <StatisticsDetail series={item} anchor={anchor(item.id)} {downloads} downloadLabel="Descargas de actividad económica y empleo" />)}
+  </div>
+</section>
+<style>
+  .employment { display: grid; gap: .85rem; margin-block: 1.5rem; min-width: 0; }
+  .employment h3, .employment-panel { scroll-margin-block-start: 5rem; }
+  .employment h3 { margin: 0; }
+  .employment p { margin: .25rem 0 0; color: var(--text-secondary); }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .5rem 1rem; }
+  .employment-cards { list-style: none; padding: 0; margin: 0; display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+  .employment-panel { padding: .8rem 1rem; }
+  .employment-panel summary { cursor: pointer; color: var(--color-accent-hover); font-weight: 650; }
+  .employment-panel summary small { margin-inline-start: .35rem; white-space: nowrap; color: var(--text-secondary); font-weight: 400; }
+  .employment-panel ul { margin-block: .6rem; }
+  .employment-series, .employment-breakdowns { display: grid; gap: .8rem; }
+  @media (min-width: 54rem) {
+    .employment-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .employment-cards > :global(li) { grid-column: span 2; }
+    .employment-cards > :global(li:nth-child(4)) { grid-column: 2 / span 2; }
+  }
+</style>

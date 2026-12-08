@@ -1,0 +1,31 @@
+---
+interface Props {
+  rows: { label: string; value: number | null; reading: string; state: string }[];
+  unit: string;
+}
+const { rows, unit } = Astro.props;
+const maximum = Math.max(1, ...rows.map(row => row.value ?? 0));
+---
+<ul class="breakdown" aria-label={unit}>
+  {rows.map(row => <li>
+    <div class="breakdown-reading">
+      <span>{row.label}</span>
+      <span>
+        <strong>{row.reading}</strong>
+        {row.value === null && <small>{row.state}</small>}
+      </span>
+    </div>
+    {row.value !== null && <div class="breakdown-track" aria-hidden="true">
+      <span style={`--share:${100 * row.value / maximum}%`}></span>
+    </div>}
+  </li>)}
+</ul>
+<style>
+  .breakdown { display: grid; gap: .65rem; list-style: none; padding: 0; margin: .75rem 0; }
+  .breakdown-reading { display: flex; justify-content: space-between; align-items: baseline; gap: .25rem .75rem; }
+  .breakdown-reading > span:last-child { text-align: end; }
+  .breakdown-reading small { display: block; color: var(--text-secondary); }
+  strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .breakdown-track { height: .4rem; margin-block-start: .25rem; background: var(--surface-raised); border-radius: 1rem; }
+  .breakdown-track span { width: var(--share); height: 100%; display: block; border-radius: inherit; background: var(--color-accent); }
+</style>

@@ -1,3 +1,5 @@
+import { observationTime } from './observatorio.ts';
+
 export interface StatisticsPoint {
   time: number;
   period: string;
@@ -8,6 +10,7 @@ export interface StatisticsPoint {
   tone?: 'derived' | 'pending' | 'limited';
   outsideArchive?: boolean;
   comparable?: boolean;
+  breakBefore?: boolean;
 }
 
 export interface StatisticsLink {
@@ -34,6 +37,20 @@ export interface StatisticsSeries {
   methodology: string;
   methodLink?: StatisticsLink;
   source: StatisticsLink | null;
+}
+
+const monthName = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+export function statisticsPeriod(period: string, short = false) {
+  const [year, part] = period.split('-');
+  if (!part) return year;
+  if (part.startsWith('T')) return short ? part[1] + 'T ' + year : part[1] + '.º trimestre de ' + year;
+  return short ? part + '/' + year : monthName.format(new Date(Date.UTC(Number(year), Number(part) - 1, 1)));
+}
+
+export function statisticsTime(period: string) {
+  const [year, part] = period.split('-');
+  return part?.startsWith('T') ? Number(year) * 12 + Number(part[1]) * 3 : observationTime(period);
 }
 
 const signedPercent = new Intl.NumberFormat('es-ES', {
@@ -74,7 +91,7 @@ export function chartGeometry(history: StatisticsPoint[], interval: number) {
       x: span ? 4 + 92 * (point.time - first.time) / span : 50,
       y: high === low ? 50 : 84 - 68 * (point.value - low) / (high - low),
     };
-    if (!previous || plotted.time - previous.time !== interval) segments.push([]);
+    if (!previous || point.breakBefore || plotted.time - previous.time !== interval) segments.push([]);
     segments.at(-1)?.push(plotted);
     previous = plotted;
   }
