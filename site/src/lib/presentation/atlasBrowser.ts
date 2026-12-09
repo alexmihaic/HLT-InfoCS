@@ -1,3 +1,4 @@
+import { comparisonUrl, defaultTowns } from './comparison';
 import { atlasBands, atlasClass, atlasValue, type AtlasDataset } from './atlas';
 import { statisticsPeriod } from './statistics';
 
@@ -65,6 +66,7 @@ function showTooltip(code: string | undefined, event: PointerEvent) {
 }
 
 function updateSelection() {
+  select<HTMLAnchorElement>('compare').href = comparisonUrl(dataset.id, dataset.periods[currentPeriod], selected ? [selected] : defaultTowns);
   const town = selected ? towns.get(selected) : undefined;
   if (!town) return;
   const [value, state, marker] = dataset.rows[town.code][currentPeriod];
