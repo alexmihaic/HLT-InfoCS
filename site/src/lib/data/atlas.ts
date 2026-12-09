@@ -48,7 +48,7 @@ const employment: AtlasIndicator[] = employmentHeadlines.map(spec => {
   const [first] = employmentRows('12040', spec);
   return { id, label, unit, digits: 0, category: 'Actividad y empleo', source: first.organismo, sourceUrl: first.metodologia,
     note: methodology + (id === 'empresas' ? ' El atlas muestra los periodos desde 2023.' : ''),
-    read: code => employmentRows(code, spec).filter(row => id !== 'empresas' || row.periodo >= '2023').map(row => ({
+    read: code => employmentRows(code, spec).map(row => ({
       period: row.periodo, cell: cell(row.valor, row.estado_texto, row.estado === 'suprimido' || row.estado === 'cota' ? row.marca_origen : null),
     })),
   };
@@ -89,11 +89,13 @@ const specs = [...territorial, ...publicMoney, ...housing, ...employment];
 export const atlasIndicators = specs.map(({ id, label, category }) => ({ id, label, category }));
 export const defaultIndicator = 'poblacion';
 
-export function atlasDataset(id: string): AtlasDataset {
+export function atlasDataset(id: string, { includeEarlierDirce = false } = {}): AtlasDataset {
   const spec = specs.find(item => item.id === id);
   if (!spec) throw new Error('Indicador desconocido del atlas: ' + id);
   const { digits, source, sourceUrl, unit, note } = spec;
-  const records = municipalities.map(({ code }) => [code, new Map(spec.read(code).map(({ period, cell }) => [period, cell]))] as const);
+  const records = municipalities.map(({ code }) => [code, new Map(spec.read(code)
+    .filter(({ period }) => includeEarlierDirce || id !== 'empresas' || period >= '2023')
+    .map(({ period, cell }) => [period, cell]))] as const);
   const periods = Array.from(new Set(records.flatMap(([, series]) => [...series]
     .filter(([, [value, state]]) => value !== null || state.startsWith('Suprimido') || state === 'Mínimo publicado')
     .map(([period]) => period)))).sort();

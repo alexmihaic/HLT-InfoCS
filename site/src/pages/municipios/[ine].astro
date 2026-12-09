@@ -55,6 +55,7 @@ const feed = municipalityFeed(municipality.code);
     {municipality.variants.length > 1 && <p class="fact-note">Denominaciones oficiales: {municipality.variants.join(' · ')}</p>}
     <div class="municipal-actions">
       <a class="text-link" href="#observatorio">Ver contexto socioeconómico</a>
+      <a class="text-link" href={'/comparador/?municipios=' + municipality.code}>Comparar municipio</a>
       <a class="text-link" href={searchPath}>Buscar en este municipio</a>
       <a class="text-link" href="/municipios/">Ver todos los municipios</a>
     </div>

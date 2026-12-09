@@ -35,6 +35,7 @@
 .atlas-heading h1 { margin-block: .2rem .55rem; font-size: clamp(2.2rem, 5vw, 4.65rem); letter-spacing: -.06em; line-height: .98; }
 .atlas-heading h1 span { color: var(--color-info); }
 .atlas-intro { margin: 0; max-width: 62ch; color: var(--text-secondary); font-size: clamp(.98rem, 1.65vw, 1.15rem); }
+.atlas-heading-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .15rem 1rem; }
 .atlas-table-link { white-space: nowrap; padding-block: .52rem; font-weight: 600; }
 .atlas-table-link span { padding-inline-start: .4rem; }
 .atlas-toolbar { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(12rem, 1.75fr) minmax(9rem, 1fr); gap: .85rem; padding: .8rem 1rem 1rem; background: var(--surface-default); border: 1px solid var(--border-default); border-radius: .75rem .75rem 0 0; }
