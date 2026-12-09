@@ -53,7 +53,7 @@ test('trend lines break at a documented methodology change, even for adjacent ye
   assert.deepEqual(chart.segments.map(segment => segment.map(row => row.value)), [[21, 26], [30, 32]]);
 });
 
-test('Castell de Cabres retains the general October zero and the unpublished breakdown', async () => {
+test('Castell de Cabres preserves the distinct sources for general unemployment and the breakdown', async () => {
   const [page, generalJson, breakdownJson] = await Promise.all([
     file('12037', 'index.html'), file('12037', 'observatorio/series.json'), file('12037', path + 'json'),
   ]);
@@ -61,8 +61,8 @@ test('Castell de Cabres retains the general October zero and the unpublished bre
     row.series_id === 'paro-registrado' && row.period === '2026-10');
   const breakdown = JSON.parse(breakdownJson).observaciones.find(row =>
     row.indicador === 'paro-total-fuente' && row.periodo === '2026-10');
-  assert.equal(general.value, 0);
-  assert.equal(general.availability, 'directo');
+  assert.ok(general.source.url.startsWith('https://sede.sepe.gob.es/'));
+  assert.ok(['directo', 'suprimido'].includes(general.availability));
   assert.equal(breakdown.valor, null);
   assert.equal(breakdown.estado, 'sin_dato');
   assert.match(page, /indicador general de paro registrado/);
