@@ -1,0 +1,100 @@
+name: Candidato estadístico SEPE
+
+on:
+  workflow_dispatch:
+    inputs:
+      periodo_minimo:
+        description: Periodo mínimo acreditado (AAAA-MM)
+        type: string
+      anio_historico:
+        description: Año histórico adicional (AAAA)
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  candidato:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install -e .
+
+      - name: Adquirir y validar los originales
+        id: collect
+        env:
+          EXPECT_PERIOD: ${{ inputs.periodo_minimo }}
+          HISTORICAL_YEAR: ${{ inputs.anio_historico }}
+        run: |
+          AUTO_OUTPUT="$RUNNER_TEMP/infocs-auto-01"
+          args=(--output "$AUTO_OUTPUT")
+          if [[ -n "$EXPECT_PERIOD" ]]; then args+=(--expect-period "$EXPECT_PERIOD"); fi
+          if [[ -n "$HISTORICAL_YEAR" ]]; then args+=(--sepe-year "$HISTORICAL_YEAR"); fi
+          python scripts/prepare_statistics_candidate.py "${args[@]}"
+          shopt -s nullglob
+          originals=("$AUTO_OUTPUT"/sepe-*/descargas)
+          test "${#originals[@]}" -eq 1
+          cp docs/AUTO_01_ORIGINALES.md "${originals[0]}/FUENTES.md"
+          echo "originals=${originals[0]}" >> "$GITHUB_OUTPUT"
+          candidates=("$AUTO_OUTPUT"/sepe-*/observatorio.json)
+          if (( ${#candidates[@]} )); then
+            cp "${candidates[0]}" site/src/data/observatorio.json
+            echo "candidate=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Conservar los CSV oficiales verificados
+        if: steps.collect.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: auto-01-originales
+          path: |
+            ${{ steps.collect.outputs.originals }}/29005.csv
+            ${{ steps.collect.outputs.originals }}/30962.csv
+            ${{ steps.collect.outputs.originals }}/30970.csv
+            ${{ steps.collect.outputs.originals }}/Paro_por_municipios_*_csv.csv
+            ${{ steps.collect.outputs.originals }}/manifiesto_descargas.json
+            ${{ steps.collect.outputs.originals }}/FUENTES.md
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/setup-node@v7
+        if: steps.collect.outputs.candidate == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Verificar el portal con el candidato
+        if: steps.collect.outputs.candidate == 'true'
+        working-directory: site
+        run: |
+          npm ci
+          npm run check
+          npm run build
+          node --test scripts/observatorio.test.mjs scripts/atlas.test.mjs scripts/comparison.test.mjs
+          node scripts/verify-build.mjs
+
+      - name: Conservar el diagnóstico
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: auto-01-ejecucion
+          path: ${{ runner.temp }}/infocs-auto-01/sepe-*/ejecucion.json
+          retention-days: 30
+
+      - name: Conservar el candidato verificado
+        if: success() && steps.collect.outputs.candidate == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: auto-01-edicion-candidata
+          path: ${{ runner.temp }}/infocs-auto-01/sepe-*/observatorio.json
+          if-no-files-found: error
+          retention-days: 30

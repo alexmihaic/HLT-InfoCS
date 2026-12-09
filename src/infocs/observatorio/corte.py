@@ -236,10 +236,16 @@ class ExactDistribution(HTTPRedirectHandler):
 
 def fetch_originals(output: Path, years):
     """Descarga manual en una carpeta nueva. Un intento por original, con recibo incluso si falla."""
+    names = (*INE_INPUTS, *(f"Paro_por_municipios_{year}_csv.csv" for year in sorted(set(years))))
+    return fetch_distributions(output, names)
+
+
+def fetch_distributions(output: Path, names):
+    """Descarga un conjunto explícito de distribuciones del contrato M17."""
     output.mkdir()
     receipts = {}
     opener = build_opener(ExactDistribution())
-    for name in (*INE_INPUTS, *(f"Paro_por_municipios_{year}_csv.csv" for year in sorted(set(years)))):
+    for name in names:
         source = distribution(name)
         receipt = {"file": name, "url": source.url, "transport": "HTTPS",
                    "checked_at": datetime.now(timezone.utc).isoformat()}

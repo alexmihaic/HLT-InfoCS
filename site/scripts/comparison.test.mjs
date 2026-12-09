@@ -56,3 +56,32 @@ test('municipal colours survive removal, addition and a shared URL', () => {
   assert.deepEqual([...selectionTones(codes, '1,1,7').values()], [0, 1, 2]);
   assert.equal(comparisonParams('poblacion', '2026', codes, selectionTones(codes, null)).has('colores'), false);
 });
+
+test('Atlas and Comparador consume the same SEPE periods and values as the municipal downloads', async () => {
+  const page = await read('comparador/index.html');
+  assert.match(page, /"id":"paro-registrado"/);
+  const dataset = await readJson('atlas/datos/paro-registrado.json');
+  const towns = [
+    { code: '12040', name: 'Castelló', variants: [] },
+    { code: '12087', name: 'Palanques', variants: [] },
+  ];
+  const compared = comparisonRows(dataset, towns, { interval: 1 }, dataset.periods.at(-1));
+  assert.equal(compared.length, towns.length * dataset.periods.length);
+  for (const { code } of towns) {
+    const data = await readJson(`municipios/${code}/observatorio/series.json`);
+    const municipal = new Map(data.observations.filter(row => row.series_id === 'paro-registrado')
+      .map(row => [row.period, row]));
+    const csv = await read(`municipios/${code}/observatorio/series.csv`);
+    for (const row of compared.filter(item => item.codigo_ine === code)) {
+      const expected = municipal.get(row.periodo);
+      assert.equal(row.valor, expected.value);
+      assert.equal(row.marca_origen, expected.availability === 'suprimido' ? expected.raw_token : null);
+      assert.ok(csv.includes(`;paro-registrado;${row.periodo};personas;${expected.value ?? ''};${expected.availability};`));
+    }
+    const current = [...municipal.values()].find(row => row.in_cut);
+    assert.equal(dataset.periods.at(-1), current.period);
+    const html = await read(`municipios/${code}/index.html`);
+    assert.ok(html.includes('Paro registrado'));
+    assert.ok(html.includes(current.value === null ? '&lt;5' : Intl.NumberFormat('es-ES').format(current.value)));
+  }
+});

@@ -174,7 +174,7 @@ def archive_originals(inputs, output, captures):
     sync_directory(objects.parent)
 
 
-def publish(inputs, output, codes, catalog, expected):
+def publish(inputs, output, codes, catalog, expected, *, preserved_sepe_periods=()):
     output.mkdir(parents=True, exist_ok=True)
     ediciones = output / "ediciones"
     ediciones.mkdir(exist_ok=True)
@@ -184,12 +184,17 @@ def publish(inputs, output, codes, catalog, expected):
             # Allow catalog corrections by name, never a silent change to the territorial universe.
             if set(previous_manifest["municipalities"]) != set(codes):
                 raise ValueError("El catálogo vigente cambia el universo de códigos INE")
-        return build_release(inputs, output, codes, catalog, expected, previous_id, previous_manifest, previous)
+        return build_release(inputs, output, codes, catalog, expected, previous_id, previous_manifest, previous,
+                             preserved_sepe_periods=preserved_sepe_periods)
 
 
-def build_release(inputs, output, codes, catalog, expected, previous_id, previous_manifest, previous):
+def build_release(inputs, output, codes, catalog, expected, previous_id, previous_manifest, previous,
+                  *, preserved_sepe_periods=()):
     primary, reference, sepe, new_captures = load_inputs(inputs, codes)
     observed, periods = select_periods(primary, sepe, expected, (previous_manifest or {}).get("cut_periods", {}))
+    # A previous portal projection can contain placeholders from the reference history.
+    # Preserve them after choosing the official cut, even without the reference files.
+    observed["paro-registrado"].update(preserved_sepe_periods)
     history = assemble(codes, primary, reference, sepe, observed, previous)
     cut = [row for row in history if row["period"] in periods[row["series_id"]]]
     captures = {**(previous_manifest or {}).get("captures", {}), **new_captures}

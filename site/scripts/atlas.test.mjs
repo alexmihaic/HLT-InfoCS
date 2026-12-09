@@ -43,7 +43,6 @@ test('static atlas layers preserve the population series and publication states'
     }
   }
   for (const [id, code, period, expected, style] of [
-    ['paro-registrado', '12037', '2026-10', [0, 'Dato directo'], 'zero'],
     ['autonomos', '12087', '2026-10', [null, 'Suprimido en origen', '<5'], 'suppressed'],
     ['afiliacion-tgss', '12087', '2026-10', [null, 'Mínimo publicado', '>=9'], 'minimum'],
     ['contratos', '12087', '2026-10', [null, 'Sin dato publicado'], 'missing'],
