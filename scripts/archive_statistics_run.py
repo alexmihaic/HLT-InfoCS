@@ -16,9 +16,10 @@ def archive_run(downloads, archive, run_id):
     report = read_json(downloads / "ejecucion.json")
     receipts = read_json(downloads / RECEIPTS)
     sepe = {name for name in receipts if re.fullmatch(SEPE_FILE, name)}
+    sepe_only = report.get("alcance_originales") == "sepe"
+    expected = sepe if sepe_only else INE_INPUTS.keys() | sepe
     if (report["estado"] not in {"sin_cambios", "candidato"} or not sepe
-            or receipts.keys() != INE_INPUTS.keys() | sepe
-            or receipts.keys() != report["originales"].keys()):
+            or receipts.keys() != expected or receipts.keys() != report["originales"].keys()):
         raise ValueError("Inventario de originales del runner incompleto o ejecución fallida")
 
     destination = archive / run_id

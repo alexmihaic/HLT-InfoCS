@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from prepare_statistics_candidate import INDICATOR, compare, SepeCatalog  # noqa: E402
+from prepare_statistics_candidate import INDICATOR, compare, SepeCatalog, unchanged_sepe  # noqa: E402
 from infocs.observatorio.contrato import NO_PERIOD, SEPE
 
 
@@ -21,6 +21,13 @@ def snapshot():
 
 
 class StatisticsCandidateTests(unittest.TestCase):
+    def test_no_change_requires_exact_published_bytes_and_period(self):
+        receipts = {"a.csv": {"sha256": "a" * 64}}
+        published = {"a.csv": "a" * 64, "29005.csv": "b" * 64}
+        self.assertTrue(unchanged_sepe(receipts, published, "2026-10", "2026-10"))
+        self.assertFalse(unchanged_sepe(receipts, published, "2026-10", "2026-11"))
+        self.assertFalse(unchanged_sepe(receipts, {}, "2026-10", "2026-10"))
+
     def test_only_exact_catalogued_distributions_are_discovered(self):
         catalog = SepeCatalog()
         filename = "Paro_por_municipios_2026_csv.csv"

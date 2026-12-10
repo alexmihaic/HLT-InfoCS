@@ -56,9 +56,6 @@ jobs:
         with:
           name: auto-01-originales
           path: |
-            ${{ steps.collect.outputs.originals }}/29005.csv
-            ${{ steps.collect.outputs.originals }}/30962.csv
-            ${{ steps.collect.outputs.originals }}/30970.csv
             ${{ steps.collect.outputs.originals }}/Paro_por_municipios_*_csv.csv
             ${{ steps.collect.outputs.originals }}/manifiesto_descargas.json
             ${{ steps.collect.outputs.originals }}/FUENTES.md
