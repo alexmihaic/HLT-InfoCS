@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { guideSections } from '../../lib/presentation/guideConcepts';
+---
+<BaseLayout title="Guía de conceptos" description="Qué significan los términos de las publicaciones administrativas y dónde comprobarlos.">
+  <article class="public-guide">
+    <header class="page-intro">
+      <h1>Guía de conceptos</h1>
+      <p class="lede">Entiende los términos de una publicación administrativa y encuentra el documento donde comprobarlos.</p>
+      <nav class="guide-nav" aria-label="En esta página">
+        {guideSections.map(section => <a href={`#${section.id}`}>{section.title}</a>)}
+      </nav>
+    </header>
+
+    {guideSections.map(section => (
+      <section id={section.id} class="page-section guide-fragment" aria-labelledby={`title-${section.id}`}>
+        <h2 id={`title-${section.id}`}>{section.title}</h2>
+        <ul class="guide-concept-list">
+          {section.concepts.map(concept => (
+            <li class="surface-panel guide-fragment" id={concept.id}>
+              <h3>{concept.title}</h3>
+              <p>{concept.explanation}</p>
+              <p>{concept.practical}</p>
+              <ul class="guide-reference-list" aria-label={`Referencias de ${concept.title}`}>
+                {concept.references.map(reference => <li><a href={reference.href}>{reference.label}</a></li>)}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+
+    <aside class="surface-panel guide-secondary" aria-labelledby="guide-limits">
+      <h2 id="guide-limits">Alcance de esta guía</h2>
+      <p>Estas explicaciones son orientativas. Para una solicitud o un procedimiento concreto, consulta el documento y el organismo que figuran en la ficha.</p>
+      <a href="/recursos/">Buscar un canal oficial</a>
+    </aside>
+  </article>
+</BaseLayout>

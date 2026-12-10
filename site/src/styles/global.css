@@ -376,6 +376,23 @@ main.shell { min-height: calc(100vh - 12rem); padding-block: var(--space-6) var(
 .detail-page > .follow-actions { margin-bottom: var(--space-4); }
 .municipal-intro .follow-actions { margin-block: var(--space-2); }
 .follow-change-links, .follow-change-controls { margin-block-end: var(--space-4); }
+.guide-nav { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+.guide-nav a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.guide-fragment, .resource-card[id] { scroll-margin-top: calc(var(--header-height-desktop) + var(--space-4)); }
+.resource-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-4); }
+.resource-card h3, .guide-concept-list h3 { margin-top: 0; }
+.resource-card { min-width: 0; }
+.resource-card > a { display: inline-block; margin-top: var(--space-2); }
+.resource-channel-list, .guide-concept-list, .guide-reference-list { list-style: none; padding: 0; }
+.resource-channel-list > li + li { border-top: var(--border-1) solid var(--border-default); padding-top: var(--space-3); }
+.resource-channel-name { font-weight: 650; }
+.resource-channel-list li p { margin: var(--space-2) 0; }
+.resource-channel-list > li:last-child p:last-child { margin-bottom: 0; }
+.guide-concept-list { display: grid; gap: var(--space-3); }
+.guide-concept-list p, .guide-secondary p { max-width: 72ch; }
+.guide-reference-list { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--text-sm); }
+.guide-secondary { margin-top: var(--space-5); }
+
 .follow-panel { padding: clamp(1rem, 3vw, 1.5rem); scroll-margin-top: calc(var(--header-height-desktop) + var(--space-4)); }
 .follow-panel h2 { margin-top: 0; }
 .follow-panel p { max-width: 76ch; }

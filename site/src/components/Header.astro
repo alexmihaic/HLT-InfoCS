@@ -42,6 +42,8 @@ const links: readonly { href: string; label: string; page: Page }[] = [
             <ul>
               <li><a href="/seguimiento/" aria-current={currentPage === 'following' ? 'page' : undefined}>Mi seguimiento</a></li>
               {links.map((link) => <li><a href={link.href} aria-current={currentPage === link.page ? 'page' : undefined}>{link.label}</a></li>)}
+              <li><a href="/recursos/">Recursos oficiales</a></li>
+              <li><a href="/guia/">Guía de conceptos</a></li>
             </ul>
           </nav>
           <ThemeSelect id="theme-select-mobile" />
