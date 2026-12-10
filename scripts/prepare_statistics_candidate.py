@@ -1,6 +1,8 @@
 """Build and log an isolated candidate from the official SEPE municipal CSV."""
 
 import argparse
+from collections import Counter
+from copy import deepcopy
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -10,10 +12,11 @@ from tempfile import mkdtemp
 from urllib.request import Request, build_opener
 
 from infocs.observatorio.contrato import (
-    MONTH, NO_PERIOD, SEPE, SEPE_CATALOG, SEPE_FILE, YEAR, digest, hash_file, municipality_catalog, read_json,
+    MONTH, NO_PERIOD, SEPE, SEPE_CATALOG, SEPE_FILE, YEAR, SUPPRESSED, digest, evidence, hash_file, municipality_catalog, read_json,
 )
 from infocs.observatorio.corte import (
-    INE_INPUTS, RECEIPTS, ExactDistribution, check_sepe_continuity, fetch_distributions, verify_body,
+    INE_INPUTS, RECEIPTS, ExactDistribution, check_sepe_continuity, distribution, fetch_distributions,
+    parse_original, validate_receipt, verify_body,
 )
 from infocs.observatorio.publicacion import publish, read_release, write_json
 
@@ -51,6 +54,8 @@ def discover(run, today, required_years):
     if missing:
         raise ValueError(f"El catálogo oficial no lista los CSV SEPE esperados: {sorted(missing)}")
     years = required_years | ({str(today.year)} & catalog.files.keys())
+    if not years:
+        raise ValueError("El catálogo no ofrece ninguna distribución SEPE aplicable")
     return catalog.files, tuple(catalog.files[year] for year in sorted(years))
 
 
@@ -132,6 +137,76 @@ def compare(baseline, candidate, indicator):
     return result
 
 
+def receive_originals(report, receipts, published):
+    report["originales"] = {
+        name: {**receipt, "estado": ("fallo" if "error" in receipt else
+                                     "mismo_hash" if receipt["sha256"] == published.get(name) else
+                                     "hash_nuevo" if name in published else "distribucion_nueva")}
+        for name, receipt in receipts.items()
+    }
+
+
+def unchanged_sepe(receipts, published, previous_period, expected_period):
+    return previous_period >= expected_period and all(
+        receipt.get("sha256") and receipt["sha256"] == published.get(name)
+        for name, receipt in receipts.items()
+    )
+
+
+def update_sepe_projection(baseline, directory, receipts, codes, expected):
+    candidate = deepcopy(baseline)
+    observed = {}
+    for name, receipt in receipts.items():
+        definition = distribution(name)
+        validate_receipt(name, receipt, definition)
+        path = directory / name
+        verify_body(path, receipt)
+        parsed, _ = parse_original(name, path, codes, definition)
+        verify_body(path, receipt)
+        rows = parsed[INDICATOR]
+        counts = Counter(period for _, period in rows)
+        if not counts or any(count != len(codes) for count in counts.values()):
+            raise ValueError(f"{name}: cobertura municipal SEPE incompleta")
+        anticipated = {f"{definition.year}-{month:02d}" for month in range(1, int(max(counts)[-2:]) + 1)}
+        if anticipated != counts.keys():
+            raise ValueError(f"{name}: faltan meses en el CSV anual")
+        proof = {field: receipt.get(field) for field in
+                 ("file", "url", "sha256", "checked_at", "published_at", "file_mtime_utc")}
+        proof.update(operation=definition.operation, documentation=definition.documentation)
+        proof["capture_id"] = digest(proof)
+        source = len(candidate["sources"])
+        candidate["sources"].append(proof)
+        for (code, period), row in rows.items():
+            if row[1] not in {"valor", SUPPRESSED}:
+                raise ValueError(f"{name}: marca SEPE no reconocida en {code}/{period}")
+            item = evidence(row, counts, period, proof["capture_id"], receipt, series=INDICATOR)
+            observed[code, period] = [period, item["value"], item["availability"], item["raw_token"],
+                                      source, item["line"], None, None, None, None]
+
+    periods = {period for _, period in observed}
+    latest = max(periods)
+    if latest < expected:
+        raise ValueError(f"El CSV del SEPE llega a {latest}, anterior a {expected}")
+    previous_period = baseline["cut_periods"][INDICATOR][-1]
+    check_sepe_continuity(previous_period, latest, periods)
+    years = {distribution(name).year for name in receipts}
+    for key, row in index(baseline, INDICATOR).items():
+        if key[1][:4] in years and key not in observed and row[2] != NO_PERIOD:
+            raise ValueError(f"El CSV anual del SEPE pierde la observación publicada {key}")
+
+    for code, municipal in candidate["municipalities"].items():
+        combined = {row[0]: row for row in municipal[INDICATOR]}
+        combined.update({period: observed[code, period] for period in periods})
+        municipal[INDICATOR] = [combined[period] for period in sorted(combined)]
+    candidate["cut_periods"][INDICATOR] = [latest]
+    candidate["cut_id"] = digest({
+        "corte_anterior": baseline["cut_id"], "periodo": latest,
+        "paro_oficial": [[code, *observed[code, latest][:4]] for code in sorted(codes)],
+    })
+    candidate["generation"] = digest(candidate)
+    return candidate
+
+
 def build_candidate(run, args, report):
     baseline = read_json(SNAPSHOT)
     report["generacion_base"] = baseline["generation"]
@@ -145,37 +220,51 @@ def build_candidate(run, args, report):
                           "sha256": hash_file(run / "catalogo-sepe.html")}
 
     directory = run / "descargas"
-    receipts = fetch_distributions(directory, names if args.base_archive else (*INE_INPUTS, *names))
+    receipts = fetch_distributions(directory, names)
+    receive_originals(report, receipts, published)
+    if failures := [name for name, receipt in receipts.items() if "error" in receipt]:
+        raise ValueError("Falló la descarga oficial del SEPE: " + ", ".join(failures))
+    previous_period = baseline["cut_periods"][INDICATOR][-1]
+    expected = max(previous_period, args.expect_period or "")
+    if unchanged_sepe(receipts, published, previous_period, expected):
+        for name, receipt in receipts.items():
+            verify_body(directory / name, receipt)
+        report.update(
+            estado="sin_cambios", alcance_originales="sepe",
+            cambios={"periodo_anterior": previous_period, "periodo_candidato": previous_period,
+                     "periodos_nuevos": [], "periodos_historicos_incorporados": [],
+                     "observaciones_incorporadas": 0, "revisiones": [], "retiradas_para_revision": []},
+        )
+        return
+
+    codes, territory = municipality_catalog()
     if args.base_archive:
         restore_ine(args.base_archive, baseline, directory, receipts)
+        report["alcance_originales"] = "m17"
         write_json(directory / RECEIPTS, receipts)
-    report["originales"] = {
-        name: {**receipt, "estado": ("fallo" if "error" in receipt else
-                                     "mismo_hash" if receipt["sha256"] == published.get(name) else
-                                     "hash_nuevo" if name in published else "distribucion_nueva")}
-        for name, receipt in receipts.items()
-    }
-    mismatches = [name for name in INE_INPUTS if receipts[name].get("sha256") != published.get(name)]
-    if mismatches:
-        raise ValueError("Los originales INE de la edición vigente no están disponibles con su SHA-256: "
-                         + ", ".join(mismatches) + ". Utilice --base-archive con la edición exacta.")
+        receive_originals(report, receipts, published)
+        archive = run / "archivo-validacion"
+        placeholders = {row[0] for row in index(baseline, INDICATOR).values() if row[2] == NO_PERIOD}
+        generation, _ = publish(directory, archive, codes, territory, {INDICATOR: expected},
+                                preserved_sepe_periods=placeholders)
+        candidate = project(archive, generation)
+    else:
+        report["alcance_originales"] = "sepe"
+        candidate = update_sepe_projection(baseline, directory, receipts, codes, expected)
 
-    archive = run / "archivo-validacion"
-    codes, territory = municipality_catalog()
-    expected = max(baseline["cut_periods"][INDICATOR][-1], args.expect_period or "")
-    placeholders = {row[0] for row in index(baseline, INDICATOR).values() if row[2] == NO_PERIOD}
-    generation, manifest = publish(directory, archive, codes, territory, {INDICATOR: expected},
-                                   preserved_sepe_periods=placeholders)
-    candidate = project(archive, generation)
     changes = compare(baseline, candidate, INDICATOR)
-    report["cobertura"] = {"municipios": len(codes), "observaciones_corte": manifest["cut_rows"],
-                           "observaciones_historicas": manifest["history_rows"]}
+    report["cobertura"] = {
+        "municipios": len(codes),
+        "observaciones_corte": len(codes) * sum(map(len, candidate["cut_periods"].values())),
+        "observaciones_historicas": sum(len(rows) for m in candidate["municipalities"].values()
+                                        for rows in m.values()),
+    }
     report["cambios"] = changes
     if not any(changes[field] for field in ("observaciones_incorporadas", "revisiones", "retiradas_para_revision")):
         report["estado"] = "sin_cambios"
         return
     write_json(run / "observatorio.json", candidate)
-    report.update(estado="candidato", generacion_candidata=generation,
+    report.update(estado="candidato", generacion_candidata=candidate["generation"],
                   sha256_candidato=hash_file(run / "observatorio.json"))
 
 
