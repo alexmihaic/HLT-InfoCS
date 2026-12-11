@@ -24,7 +24,7 @@ test('activity and employment exports preserve real coverage, provenance and off
       if (row.valor !== null) coverage[id]++;
     }
   }
-  assert.deepEqual(coverage, { 'afiliacion-tgss': 54, autonomos: 124, 'afiliados-residencia': 135, contratos: 89, empresas: 121 });
+  assert.deepEqual(coverage, { 'afiliacion-tgss': 54, autonomos: 124, 'afiliados-residencia': 135, contratos: 101, empresas: 121 });
 });
 
 test('Castelló and small municipalities keep exact, suppressed, minimum, absent and zero values separate', async () => {
@@ -32,9 +32,11 @@ test('Castelló and small municipalities keep exact, suppressed, minimum, absent
     JSON.parse(await file(code, path + 'json'))));
   const [castello, palanques, sacanet] = datasets;
   assert.deepEqual(['afiliacion-tgss', 'autonomos', 'afiliados-residencia', 'contratos', 'empresas'].map(id =>
-    latest(castello, id).valor), [107499, 11810, 71848, 5118, 12710]);
+    latest(castello, id).valor), [107499, 11810, 71848, 5240, 12710]);
   assert.equal(latest(castello, 'afiliados-residencia').periodo, '2025-T4');
-  assert.equal(latest(castello, 'paro-hombres-menores25').valor, 565);
+  assert.equal(latest(castello, 'contratos').periodo, '2026-11');
+  assert.equal(latest(castello, 'paro-hombres-menores25').valor, 539);
+  assert.equal(latest(castello, 'paro-total-fuente').valor, 12120);
   assert.deepEqual(['afiliacion-tgss', 'autonomos', 'contratos'].map(id => {
     const { valor, estado, marca_origen } = latest(palanques, id);
     return [valor, estado, marca_origen];
@@ -65,6 +67,12 @@ test('Castell de Cabres preserves the distinct sources for general unemployment 
   assert.ok(['directo', 'suprimido'].includes(general.availability));
   assert.equal(breakdown.valor, null);
   assert.equal(breakdown.estado, 'sin_dato');
+  const november = latest(JSON.parse(breakdownJson), 'paro-total-fuente');
+  assert.equal(november.periodo, '2026-11');
+  assert.equal(november.valor, null);
+  assert.equal(november.estado, 'suprimido');
+  assert.equal(november.marca_origen, '<5');
+  assert.match(november.fuente, /MUNI_CASTELLON_1126[.]xls$/);
   assert.match(page, /indicador general de paro registrado/);
   assert.match(page, /tiene su propia disponibilidad/);
 });
