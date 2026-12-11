@@ -1,6 +1,9 @@
 name: Candidato estadístico SEPE
 
 on:
+  schedule:
+    - cron: '37 6 * * 1'
+      timezone: Europe/Madrid
   workflow_dispatch:
     inputs:
       periodo_minimo:
@@ -12,6 +15,11 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: statistics-candidate-sepe
+  queue: max
+  cancel-in-progress: false
 
 jobs:
   candidato:
@@ -36,8 +44,10 @@ jobs:
         run: |
           AUTO_OUTPUT="$RUNNER_TEMP/infocs-auto-01"
           args=(--output "$AUTO_OUTPUT")
-          if [[ -n "$EXPECT_PERIOD" ]]; then args+=(--expect-period "$EXPECT_PERIOD"); fi
-          if [[ -n "$HISTORICAL_YEAR" ]]; then args+=(--sepe-year "$HISTORICAL_YEAR"); fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if [[ -n "$EXPECT_PERIOD" ]]; then args+=(--expect-period "$EXPECT_PERIOD"); fi
+            if [[ -n "$HISTORICAL_YEAR" ]]; then args+=(--sepe-year "$HISTORICAL_YEAR"); fi
+          fi
           python scripts/prepare_statistics_candidate.py "${args[@]}"
           shopt -s nullglob
           originals=("$AUTO_OUTPUT"/sepe-*/descargas)
