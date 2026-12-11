@@ -9,6 +9,7 @@ from typing import Callable
 from urllib.parse import urljoin
 
 from infocs.observatorio.contrato import hash_file
+from statistics_ine import IneSource
 from infocs.observatorio.corte import MAX_BYTES, RECEIPTS, verify_body
 from infocs.observatorio.publicacion import write_json
 import prepare_municipal_employment as employment
@@ -155,6 +156,8 @@ def table(acquisition, url, last):
 
 
 SOURCES = {
+    "poblacion": IneSource(("29005.csv",)),
+    "adrh": IneSource(("30962.csv", "30970.csv")),
     "dirce": Source(employment.DIRCE, 30, 1, tuple(employment.DIRCE_FIELDS.values()), employment.read_dirce, table),
     "ive": Source(IVE, 14, 4, ("afiliados-residencia", "residentes-varias-secciones",
                                *("residentes-" + item for item in employment.SECTORS)), employment.read_ive, table,

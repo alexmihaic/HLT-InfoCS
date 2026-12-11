@@ -1,4 +1,4 @@
-"""AUTO-02. Candidato local de actividad y empleo, sin publicación."""
+"""AUTO-02. Candidatos locales de actividad y empleo y del observatorio M17."""
 import argparse
 from collections import defaultdict
 from copy import deepcopy
@@ -10,9 +10,11 @@ from tempfile import mkdtemp
 from infocs.observatorio.contrato import digest, hash_file, municipality_catalog, read_json
 from infocs.observatorio.publicacion import write_json
 from statistics_sources import Acquisition, SOURCES
+from statistics_ine import IneSource, PreservedIne, project_ine
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "site/src/data/actividad-empleo-municipal.json"
+M17 = SNAPSHOT.with_name("observatorio.json")
 
 
 def ordinal(period, frequency):
@@ -94,17 +96,15 @@ def merge(base, name, rows, captures, codes, today):
     return updates, sources, changes
 
 
-def execute(output, selected, previous=None):
-    base = read_json(SNAPSHOT)
-    if base["version"] != 1:
-        raise ValueError("Versión de actividad y empleo incompatible")
+def execute(output, selected, previous=None, ine_archive=None):
     codes = set(municipality_catalog()[0])
     now = datetime.now(timezone.utc)
     output.mkdir(parents=True, exist_ok=True)
     run = Path(mkdtemp(prefix=now.strftime("%Y%m%dT%H%M%SZ-"), dir=output))
     print(run, flush=True)
-    candidate = deepcopy(base)
-    report = {"inicio": now.isoformat(), "sha256_base": hash_file(SNAPSHOT), "fuentes": {}, "alertas": []}
+    candidate = None
+    observatory = None
+    report = {"inicio": now.isoformat(), "fuentes": {}, "alertas": []}
     changed = False
     for name in selected:
         spec = SOURCES[name]
@@ -114,22 +114,45 @@ def execute(output, selected, previous=None):
             if due and now < datetime.fromisoformat(due):
                 entry.update(estado="aplazada", proxima_consulta=due)
                 continue
-            folder = run / name
-            folder.mkdir()
-            acquisition = Acquisition(folder / "descargas")
-            last = base["series"][spec.indicators[0]]["periodos"][-1]
-            rows = defaultdict(lambda: defaultdict(dict))
-            captures = spec.acquire(acquisition, last, codes, rows)
-            updates, sources, changes = merge(base, name, rows, captures, codes, now.date())
-            dirty = bool(changes["periodos_nuevos"] or changes["revisiones"])
+            checked = now
+            if ine_archive:
+                acquisition = PreservedIne(ine_archive / name / "descargas")
+                entry["archivo_origen"] = ine_archive.name
+                checked = min(datetime.fromisoformat(acquisition.receipts[file]["checked_at"])
+                              for file in spec.files)
+            else:
+                folder = run / name
+                folder.mkdir()
+                acquisition = Acquisition(folder / "descargas")
+            if isinstance(spec, IneSource):
+                report["sha256_base_m17"] = hash_file(M17)
+                entry["originales"] = {}
+                primary = spec.acquire(acquisition, codes, entry["originales"])
+                updated, changes = project_ine(observatory or read_json(M17), primary, now.date())
+                dirty = updated is not None
+                if dirty:
+                    observatory = updated
+            else:
+                if candidate is None:
+                    base = read_json(SNAPSHOT)
+                    if base["version"] != 1:
+                        raise ValueError("Versión de actividad y empleo incompatible")
+                    report["sha256_base"] = hash_file(SNAPSHOT)
+                    candidate = deepcopy(base)
+                last = base["series"][spec.indicators[0]]["periodos"][-1]
+                rows = defaultdict(lambda: defaultdict(dict))
+                captures = spec.acquire(acquisition, last, codes, rows)
+                updates, sources, changes = merge(base, name, rows, captures, codes, now.date())
+                entry["originales"] = captures
+                dirty = bool(changes["periodos_nuevos"] or changes["revisiones"])
+                if dirty:
+                    candidate["series"].update(updates)
+                    candidate["fuentes"][name] = sources
+                    changed = True
             entry.update(estado="candidato" if dirty else "sin_cambios", cambios=changes,
-                         originales=captures, proxima_consulta=(now + timedelta(days=spec.days)).isoformat())
-            if dirty:
-                candidate["series"].update(updates)
-                candidate["fuentes"][name] = sources
-                changed = True
-                if changes["revisiones"]:
-                    report["alertas"].append(f"{name}: revisar cambios históricos")
+                         proxima_consulta=(checked + timedelta(days=spec.days)).isoformat())
+            if changes["revisiones"]:
+                report["alertas"].append(f"{name}: revisar cambios históricos")
         except Exception as error:
             entry.update(estado="fallo", error=f"{type(error).__name__}: {error}")
             report["alertas"].append(f"{name}: {entry['error']}")
@@ -142,6 +165,10 @@ def execute(output, selected, previous=None):
         path = run / SNAPSHOT.name
         write_json(path, candidate)
         report["candidato"] = {"file": path.name, "sha256": hash_file(path)}
+    if observatory is not None:
+        path = run / M17.name
+        write_json(path, observatory)
+        report["candidato_m17"] = {"file": path.name, "sha256": hash_file(path)}
     states = {item["estado"] for item in report["fuentes"].values()}
     failed = "fallo" in states
     if failed:
@@ -149,7 +176,7 @@ def execute(output, selected, previous=None):
     elif states == {"aplazada"}:
         report["estado"] = "aplazada"
     else:
-        report["estado"] = "candidato" if changed else "sin_cambios"
+        report["estado"] = "candidato" if "candidato" in states else "sin_cambios"
     write_json(run / "ejecucion.json", report)
     return int(failed)
 
@@ -159,9 +186,14 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "archive/incoming/auto-02")
     parser.add_argument("--source", action="append", choices=SOURCES)
     parser.add_argument("--previous", type=Path, help="ejecucion.json anterior para respetar los intervalos")
+    parser.add_argument("--ine-archive", type=Path, help="Reprocesar una ejecución INE conservada sin red")
     args = parser.parse_args()
-    return execute(args.output, dict.fromkeys(args.source or SOURCES),
-                   read_json(args.previous) if args.previous else None)
+    ine = [name for name, spec in SOURCES.items() if isinstance(spec, IneSource)]
+    selected = args.source or (ine if args.ine_archive else SOURCES)
+    if args.ine_archive and (args.previous or set(selected) - set(ine)):
+        parser.error("--ine-archive solo admite fuentes INE y no usa --previous")
+    return execute(args.output, dict.fromkeys(selected),
+                   read_json(args.previous) if args.previous else None, args.ine_archive)
 
 
 if __name__ == "__main__":
