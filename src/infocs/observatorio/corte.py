@@ -74,8 +74,8 @@ def parse_original(name, path, codes, definition):
     return {definition.operation: rows}, schema
 
 
-def verify_body(path, receipt):
-    if not path.is_file() or path.is_symlink() or not 0 < path.stat().st_size <= MAX_BYTES:
+def verify_body(path, receipt, *, max_bytes=MAX_BYTES):
+    if not path.is_file() or path.is_symlink() or not 0 < path.stat().st_size <= max_bytes:
         raise ValueError("Original ausente o tamaño fuera de límite")
     if path.stat().st_size != receipt.get("bytes") or hash_file(path) != receipt.get("sha256"):
         raise ValueError("El cuerpo guardado difiere del manifiesto")
