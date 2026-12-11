@@ -158,8 +158,7 @@ def load_inputs(directory, codes):
     return primary, reference, sepe_capture, captures
 
 
-def select_periods(primary, sepe, expected, previous):
-    observed = {series: set(sepe) if series == "paro-registrado" else primary[series].periods for series in SERIES}
+def validate_atlas(primary):
     atlas = [primary[name] for name in (*RENTA.values(), "universo-adrh")]
     latest_atlas = {max(source.periods) for source in atlas}
     if len(latest_atlas) != 1 or any(source.periods != atlas[0].periods for source in atlas):
@@ -168,14 +167,14 @@ def select_periods(primary, sepe, expected, previous):
     if editions != {None} and editions != latest_atlas:
         raise ValueError("La edición registrada para ambas tablas ADRH debe coincidir con el último año común")
 
-    cut = {series: sorted(periods)[-SERIES[series].cut_period_count:] for series, periods in observed.items()}
-    for series, periods in cut.items():
-        if len(periods) != SERIES[series].cut_period_count:
-            raise ValueError(f"No hay suficientes periodos oficiales para {series}")
-        floor = expected.get(series)
-        earlier = previous.get(series, [])
-        if (floor and floor > periods[-1]) or (earlier and periods[-1] < earlier[-1]):
-            raise ValueError(f"{series}: la distribución no alcanza el último periodo requerido")
+    for series in (*RENTA.values(), "universo-adrh"):
+        source = primary[series]
+        latest = max(source.periods)
+        if not any(value is not None for (_, period), (value, _, _, _) in source.rows.items() if period == latest):
+            raise ValueError(f"{series}: el último periodo ADRH no contiene valores")
+
+
+def validate_population(primary, cut):
     pop = primary["poblacion"]
     if int(cut["poblacion"][1]) - int(cut["poblacion"][0]) != 1:
         raise ValueError("Los dos años del corte de población deben ser consecutivos")
@@ -184,11 +183,20 @@ def select_periods(primary, sepe, expected, previous):
 
     if any(state != "valor" for (_, period), (_, state, _, _) in pop.rows.items() if period in cut["poblacion"]):
         raise ValueError("Valores ausentes en el corte vigente de población")
-    for series in (*RENTA.values(), "universo-adrh"):
-        source = primary[series]
-        latest = max(source.periods)
-        if not any(value is not None for (_, period), (value, _, _, _) in source.rows.items() if period == latest):
-            raise ValueError(f"{series}: el último periodo ADRH no contiene valores")
+
+
+def select_periods(primary, sepe, expected, previous):
+    observed = {series: set(sepe) if series == "paro-registrado" else primary[series].periods for series in SERIES}
+    validate_atlas(primary)
+    cut = {series: sorted(periods)[-SERIES[series].cut_period_count:] for series, periods in observed.items()}
+    for series, periods in cut.items():
+        if len(periods) != SERIES[series].cut_period_count:
+            raise ValueError(f"No hay suficientes periodos oficiales para {series}")
+        floor = expected.get(series)
+        earlier = previous.get(series, [])
+        if (floor and floor > periods[-1]) or (earlier and periods[-1] < earlier[-1]):
+            raise ValueError(f"{series}: la distribución no alcanza el último periodo requerido")
+    validate_population(primary, cut)
     previous_months = previous.get("paro-registrado", [])
     if previous_months:
         check_sepe_continuity(previous_months[-1], cut["paro-registrado"][-1], sepe)
