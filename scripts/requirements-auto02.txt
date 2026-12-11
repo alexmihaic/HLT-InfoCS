@@ -1,0 +1,4 @@
+# Lectores opcionales del importador de actividad y empleo
+openpyxl==3.1.5
+et-xmlfile==2.0.0
+xlrd==2.0.2

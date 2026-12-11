@@ -12,9 +12,6 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
-import openpyxl
-import xlrd
-
 ROOT = Path(__file__).resolve().parents[1]
 DIRCE = "https://www.ine.es/jaxiT3/files/t/csv_bdsc/4721.csv"
 MONTHS = "ENERO FEBRERO MARZO ABRIL MAYO JUNIO JULIO AGOSTO SEPTIEMBRE OCTUBRE NOVIEMBRE DICIEMBRE".split()
@@ -68,6 +65,8 @@ def period_label(period):
 
 
 def read_tgss(path, period, codes, result):
+    import openpyxl
+
     workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
     records = workbook.worksheets[0].values
     expected = period_label(period).replace(" ", " DE ", 1)
@@ -90,6 +89,8 @@ def read_tgss(path, period, codes, result):
 
 
 def read_sepe(path, period, codes, result):
+    import xlrd
+
     raw = path.read_bytes()
     # SEPE's legacy files have a malformed byte-order marker. Normalise only
     # the in-memory copy of that CFB v3 header, preserving the original bytes.
