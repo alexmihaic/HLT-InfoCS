@@ -3,8 +3,11 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 import os
+from pathlib import Path
 import re
 import subprocess
+import sys
+from tempfile import TemporaryDirectory
 from typing import Callable
 from urllib.parse import urljoin
 
@@ -26,17 +29,33 @@ def limit(url):
 
 
 def download(url, path, timeout):
-    # curl usa Schannel en Windows y la cadena de confianza del sistema en Linux.
+    if sys.platform.startswith("linux") and url.startswith("https://www.ine.es/"):
+        # El INE omite el intermedio. No instalar certificados ni confiar en él sin validar.
+        issuer = Path(__file__).with_name("fnmt-accomp.crt")
+        roots = Path("/etc/ssl/certs/ca-certificates.crt")
+        with TemporaryDirectory() as work:
+            bundle = Path(work) / "ine.crt"
+            check = subprocess.run(["openssl", "verify", "-CAfile", str(roots), str(issuer)],
+                                   capture_output=True, timeout=10)
+            if check.returncode:
+                raise ValueError("Intermedio FNMT no válido con las raíces del sistema")
+            bundle.write_bytes(roots.read_bytes() + b"\n" + issuer.read_bytes())
+            return transfer(url, path, timeout, ["--cacert", str(bundle)])
+    return transfer(url, path, timeout, [])
+
+
+def transfer(url, path, timeout, tls):
     # No se sigue ninguna redirección automáticamente.
     current = url
     for hop in range(2):
         result = subprocess.run([
             "curl.exe" if os.name == "nt" else "curl", "--disable",
+            *tls, "--compressed", "--retry", "2", "--retry-max-time", str(timeout),
             "--silent", "--show-error", "--fail", "--proto", "=https",
             "--connect-timeout", "15", "--max-time", str(timeout),
             "--max-filesize", str(limit(url)), "--output", str(path),
             "--write-out", "%{http_code} %{redirect_url}", "--url", current,
-        ], capture_output=True, timeout=timeout + 5)
+        ], capture_output=True, timeout=2 * timeout + 5)
         if result.returncode:
             raise OSError(result.stderr.decode(errors="replace")[:400])
         status, _, redirect = result.stdout.decode().partition(" ")
@@ -62,7 +81,10 @@ class Acquisition:
         self.receipts[name] = receipt
         path = self.directory / name
         try:
-            final = download(url, path, timeout)
+            with TemporaryDirectory(dir=self.directory) as work:
+                staged = Path(work) / name
+                final = download(url, staged, timeout)
+                os.link(staged, path)
             receipt.update(final_url=final, http_status=200, bytes=path.stat().st_size, sha256=hash_file(path))
             verify_body(path, receipt, max_bytes=limit(receipt['url']))
             with path.open("rb") as stream:

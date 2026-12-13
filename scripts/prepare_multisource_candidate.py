@@ -3,6 +3,7 @@ import argparse
 from collections import defaultdict
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
+import os
 from pathlib import Path
 import re
 from tempfile import mkdtemp
@@ -105,6 +106,9 @@ def execute(output, selected, previous=None, ine_archive=None):
     candidate = None
     observatory = None
     report = {"inicio": now.isoformat(), "fuentes": {}, "alertas": []}
+    if os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("GITHUB_RUN_ID"):
+        report["github"] = {"commit": os.environ["GITHUB_SHA"], "run": int(os.environ["GITHUB_RUN_ID"]),
+                            "intento": int(os.environ["GITHUB_RUN_ATTEMPT"])}
     changed = False
     for name in selected:
         spec = SOURCES[name]
@@ -150,7 +154,7 @@ def execute(output, selected, previous=None, ine_archive=None):
                     candidate["fuentes"][name] = sources
                     changed = True
             entry.update(estado="candidato" if dirty else "sin_cambios", cambios=changes,
-                         proxima_consulta=(checked + timedelta(days=spec.days)).isoformat())
+                         consulta_valida=checked.isoformat(), proxima_consulta=(checked + timedelta(days=spec.days)).isoformat())
             if changes["revisiones"]:
                 report["alertas"].append(f"{name}: revisar cambios históricos")
         except Exception as error:
@@ -164,11 +168,11 @@ def execute(output, selected, previous=None, ine_archive=None):
         candidate["consultado"] = now.date().isoformat()
         path = run / SNAPSHOT.name
         write_json(path, candidate)
-        report["candidato"] = {"file": path.name, "sha256": hash_file(path)}
+        report["candidato"] = {"file": path.name, "sha256": hash_file(path), "base": report["sha256_base"]}
     if observatory is not None:
         path = run / M17.name
         write_json(path, observatory)
-        report["candidato_m17"] = {"file": path.name, "sha256": hash_file(path)}
+        report["candidato_m17"] = {"file": path.name, "sha256": hash_file(path), "base": report["sha256_base_m17"]}
     states = {item["estado"] for item in report["fuentes"].values()}
     failed = "fallo" in states
     if failed:
@@ -181,11 +185,24 @@ def execute(output, selected, previous=None, ine_archive=None):
     return int(failed)
 
 
+def last_valid(reports):
+    """Combina consultas independientes sin que un fallo avance el plazo."""
+    sources = {}
+    for report in reports:
+        for name, entry in report["fuentes"].items():
+            if entry["estado"] not in {"candidato", "sin_cambios", "aplazada"}:
+                continue
+            due = datetime.fromisoformat(entry["proxima_consulta"])
+            if name not in sources or due > datetime.fromisoformat(sources[name]["proxima_consulta"]):
+                sources[name] = entry
+    return {"fuentes": sources}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "archive/incoming/auto-02")
     parser.add_argument("--source", action="append", choices=SOURCES)
-    parser.add_argument("--previous", type=Path, help="ejecucion.json anterior para respetar los intervalos")
+    parser.add_argument("--previous", action="append", type=Path, help="ejecucion.json anterior para respetar los intervalos")
     parser.add_argument("--ine-archive", type=Path, help="Reprocesar una ejecución INE conservada sin red")
     args = parser.parse_args()
     ine = [name for name, spec in SOURCES.items() if isinstance(spec, IneSource)]
@@ -193,7 +210,7 @@ def main():
     if args.ine_archive and (args.previous or set(selected) - set(ine)):
         parser.error("--ine-archive solo admite fuentes INE y no usa --previous")
     return execute(args.output, dict.fromkeys(selected),
-                   read_json(args.previous) if args.previous else None, args.ine_archive)
+                   last_valid(map(read_json, args.previous)) if args.previous else None, args.ine_archive)
 
 
 if __name__ == "__main__":

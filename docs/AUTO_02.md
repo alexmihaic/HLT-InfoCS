@@ -1,6 +1,6 @@
 # AUTO-02 · Actividad y empleo municipal
 
-El piloto conserva los contratos de `actividad-empleo-municipal.json` y `observatorio.json`. Usa los lectores de actividad y empleo, el catálogo municipal y los recibos y hashes de M17. El workflow AUTO-01 sigue dedicado al paro en CSV. Su archivo solo admite ese inventario, por lo que AUTO-02 conserva cada ejecución en `archive/incoming/auto-02`, fuera de Git. El motor se ejecuta localmente. La compatibilidad de adquisición con los runners Linux queda pendiente.
+El piloto conserva los contratos de `actividad-empleo-municipal.json` y `observatorio.json`. Usa los lectores de actividad y empleo, el catálogo municipal y los recibos y hashes de M17. El workflow AUTO-01 sigue dedicado al paro en CSV. Su archivo solo admite ese inventario, por lo que AUTO-02 conserva cada ejecución en `archive/incoming/auto-02`, fuera de Git. El mismo motor se ejecuta localmente y en Ubuntu mediante AUTO-02.2.
 
 Con el entorno Python del proyecto y curl del sistema, instala los lectores opcionales desde PyPI y ejecuta el piloto desde la raíz.
 
@@ -25,3 +25,19 @@ Cada carpeta contiene los originales e índices consultados con recibos por fuen
 Cuando hay cambios, `candidato_m17` identifica la proyección local `observatorio.json`. Comprobar las revisiones de población de ejercicios con deuda y liquidaciones antes de integrar. Con `--ine-archive RUTA_EJECUCION` se validan de nuevo los cuerpos y recibos conservados fuera de Git, sin red. Se mantienen las fechas originales de consulta.
 
 El 11 de diciembre de 2026 se recuperaron los tres CSV del INE con SHA-256 idéntico al de la primera proyección de R&D 02 (`20da542`). El diagnóstico compara cada adquisición independiente con esas huellas fijas. Los recibos corresponden a la nueva consulta. Los tres cuerpos ya están en el archivo M17. El estado de la paridad completa figura en [H2_M17.md](H2_M17.md#recuperación-de-los-originales-históricos-del-ine).
+## AUTO-02.2 · Ejecución manual y archivo
+
+Desde Actions, elegir «AUTO-02 · Estadísticas multifuente» en main y seleccionar una fuente o todas. Un único job ejecuta los lectores de forma secuencial con permisos de lectura. El proceso termina con error si falla alguna fuente. Consultar el estado individual en `ejecucion.json` del artefacto `auto-02-inventario`, que se sube también en ese caso. Una interrupción del runner puede impedir la subida.
+
+```powershell
+$env:PYTHONPATH = 'src'
+python scripts/collect_statistics_artifacts.py --auto-02 --run-id ID
+```
+
+Conservar dentro de los 14 días. El recolector coteja digest y tamaño de GitHub, rutas, ejecución, intento, commit, recibos, originales y candidatos. En el clon principal queda `archive/incoming/auto-02/ID[-intento]` junto a su carpeta con sufijo `-zips`. Repetir reutiliza el ZIP y comprueba la copia sin sustituirla. La recogida correcta de un paquete parcial no certifica que todas las fuentes funcionen. Comparar el campo `base` de cada candidato con el SHA-256 del JSON correspondiente en main actualizado justo antes de cualquier integración futura. Si difieren, regenerar sobre la nueva edición, en particular después del CSV de AUTO-01. No hay publicación automática.
+
+Cada ejecución manual fuerza la consulta. Para respetar intervalos en local, repetir `--previous` con los informes verificados. El estado se reconstruye por fuente tomando el mayor vencimiento válido, sin perder las no seleccionadas ni avanzar por fallos. **Propuesta para una futura programación**: transferir solo un resumen acumulado de fechas UTC, fuente, ejecución, intento y base como artefacto separado de 45 días. Recuperar el último resumen verificado de main en la misma cola, incluidas ejecuciones parciales. Si falta o caduca, consultar. No se habilita esa lectura remota en este piloto.
+
+DIRCE ocupa unos 104 MB de los 200 MB admitidos por cuerpo. Se lee en flujo y se solicita compresión HTTP. Se comprime una vez por intento para el archivo remoto, sin matriz ni copia entre jobs. El recolector limita el conjunto descomprimido a 400 MB y 500 entradas. Para reintentos elegir solo la fuente afectada. En disco local presupuestar el ZIP y los cuerpos, más una extracción temporal al verificar.
+
+Linux necesita curl, OpenSSL y las raíces del sistema de Ubuntu. El INE puede omitir el intermedio [AC Componentes Informáticos](https://www.sede.fnmt.gob.es/descargas/certificados-raiz-de-la-fnmt/). Se incluye su [certificado público](https://www.cert.fnmt.es/certs/ACCOMP.crt) convertido a PEM, verificado contra la huella de la FNMT y las raíces del sistema. Solo se añade al paquete temporal del INE, sin cambiar el almacén del equipo. Revisar ante rotación o antes del 24 de junio de 2028. Windows usa Schannel. La paridad histórica completa de M17 sigue pendiente.
