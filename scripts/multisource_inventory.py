@@ -113,6 +113,11 @@ def verify_package(folder, run):
     if report["github"] != {"commit": run["head_sha"], "run": run["id"], "intento": run["run_attempt"]}:
         raise ValueError("Informe ajeno al intento o commit")
     entries = report["fuentes"]
+    if not entries and report["estado"] == "aplazada":
+        if (not report["proximas_consultas"].keys() == SOURCES.keys()
+                or {p.name for p in folder.iterdir()} != {"ejecucion.json", "FUENTES.md"}):
+            raise ValueError("Inventario de ejecución aplazada inválido")
+        return "aplazada"
     if not entries or not entries.keys() <= SOURCES.keys():
         raise ValueError("Selección de fuentes inválida")
     expected = {"ejecucion.json", "FUENTES.md"}
@@ -146,3 +151,8 @@ def verify_package(folder, run):
     if state != report["estado"] or expected != {p.name for p in folder.iterdir()}:
         raise ValueError("Estado o inventario global incoherente")
     return state
+
+
+def compare_candidate_bases(report, data):
+    return {item["file"]: hash_file(data / item["file"]) == item["base"]
+            for key, item in report.items() if key in PROJECTIONS}

@@ -323,12 +323,13 @@ def collect_multi(api, run, artifacts, archive, now):
                 raise ValueError("La copia local difiere del inventario AUTO-02")
         report = read_json(destination / "ejecucion.json")
         data = Path(__file__).resolve().parents[1] / "site/src/data"
-        result["base_coincide_con_checkout"] = {
-            item["file"]: hash_file(data / item["file"]) == item["base"]
-            for key, item in report.items() if key in multi.PROJECTIONS
-        }
+        result["base_coincide_con_checkout"] = multi.compare_candidate_bases(report, data)
+        warnings = [f"{name}: edición base distinta del checkout local"
+                    for name, matches in result["base_coincide_con_checkout"].items() if not matches]
+        if status == "recuperado":
+            warnings.append("ZIP dañado conservado junto a la recuperación")
         result.update(estado=state, archivo=str(destination))
-        return result, ["ZIP dañado conservado junto a la recuperación"] if status == "recuperado" else []
+        return result, warnings
 
 
 def primary_archive():
