@@ -7,6 +7,17 @@ import { authorityGroups } from '../../lib/presentation/authorities';
 import { municipalConvocation } from '../../lib/presentation/municipalActivity';
 import { municipalityPath, municipalityTerms } from '../../lib/presentation/municipalityIdentity';
 import type { SearchCatalog } from '../../lib/presentation/searchIdentity';
+import '../../styles/query.css';
+
+const statExamples = [
+  '¿Cuántos habitantes tiene Morella?',
+  'Paro registrado en Vila-real',
+  'Población de Benicarló desde 2015',
+  'Comparar renta de Onda y Nules',
+  'Deuda por habitante de Castelló de la Plana',
+  'Contratos registrados en Onda',
+  'Evolución de empresas en Castelló de la Plana entre 2022 y 2025',
+];
 
 const data = await loadPortalData();
 const municipalActivity: Record<string, number> = {};
@@ -30,10 +41,10 @@ const catalogJson = JSON.stringify(catalog).replace(/</g, '\\u003c');
   <div data-search-root>
     <section class="page-intro" aria-labelledby="page-title">
       <h1 id="page-title">Buscar</h1>
-      <p class="lede">Encuentra un municipio, una agrupación de organismos BDNS o una publicación por título o código oficial.</p>
+      <p class="lede">Encuentra un municipio, una agrupación de organismos BDNS o una publicación por título o código oficial. También puedes preguntar por una cifra municipal, por ejemplo «habitantes de Morella».</p>
       <form class="search-form page-section" action="/buscar/" method="get" role="search">
         <label class="visually-hidden" for="search-query">Término de búsqueda</label>
-        <input class="search-input" id="search-query" name="q" type="search" autocomplete="off" placeholder="Municipio, organismo, título o código" />
+        <input class="search-input" id="search-query" name="q" type="search" autocomplete="off" placeholder="Municipio, organismo, título, código o pregunta estadística" />
         <input type="hidden" id="search-municipality-code" name="municipio" disabled />
         <button class="search-submit" type="submit">Buscar</button>
       </form>
@@ -49,6 +60,14 @@ const catalogJson = JSON.stringify(catalog).replace(/</g, '\\u003c');
       </div>
       <noscript><p class="fact-note">El buscador requiere JavaScript. Puedes consultar <a href="/municipios/">Municipios</a>, <a href="/organismos/">Administraciones</a> y <a href="/registros/">Actividad pública</a>.</p></noscript>
     </section>
+    <section class="stat-query" id="stat-answer" aria-label="Respuesta estadística" aria-live="polite" hidden></section>
+    <details class="stat-examples" id="stat-examples" open>
+      <summary>Ejemplos de preguntas estadísticas</summary>
+      <ul>
+        {statExamples.map(example => <li><a class="text-link" href={'/buscar/?' + new URLSearchParams({ q: example })}>{example}</a></li>)}
+      </ul>
+      <p class="fact-note">Respuestas calculadas con datos oficiales ya publicados en InfoCs. Cada cifra indica su fuente, periodo y estado de disponibilidad.</p>
+    </details>
     <p class="search-status" id="search-status" role="status" aria-live="polite" aria-atomic="true">Introduce un término de búsqueda.</p>
     <section class="search-entities" id="search-municipalities" aria-labelledby="search-municipalities-title" hidden>
       <h2 id="search-municipalities-title">Municipios</h2>
@@ -71,3 +90,4 @@ const catalogJson = JSON.stringify(catalog).replace(/</g, '\\u003c');
   </div>
 </BaseLayout>
 <script src="../../scripts/search.ts"></script>
+<script src="../../scripts/statQuery.ts"></script>

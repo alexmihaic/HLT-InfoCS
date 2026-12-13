@@ -5,6 +5,8 @@ import type { Comparability, Discontinuity, Formula, Measure } from './types.ts'
  * procedencia NO se duplican aquí: se leen de los contratos y distribuciones existentes (providers.ts).
  */
 export interface Editorial {
+  /** Nombre único cuando el de la fuente es ambiguo (desgloses con etiquetas como «Industria»). */
+  name?: string;
   category: string;
   description: string;
   synonyms: string[];
@@ -46,7 +48,7 @@ export const editorial: Record<string, Editorial> = {
   poblacion: {
     category: 'Demografía', measure: 'stock', comparability: c('poblacion-padron', rules.padron),
     description: 'Habitantes empadronados en el municipio a 1 de enero de cada año.',
-    synonyms: ['población', 'habitantes', 'número de habitantes', 'empadronados', 'padrón', 'población empadronada', 'población municipal', 'cuántos viven', 'poblacio', 'habitants'],
+    synonyms: ['población', 'habitantes', 'vecinos', 'cuánta gente vive', 'cuánta gente hay', 'cuántas personas viven', 'número de habitantes', 'empadronados', 'padrón', 'población empadronada', 'población municipal', 'cuántos viven', 'poblacio', 'habitants'],
     preferredFor: ['habitantes', 'población', 'padrón'],
   },
   'renta-media': {
@@ -181,20 +183,24 @@ const add = (id: string, entry: Editorial) => { editorial[id] = entry; };
 for (const [slug, noun] of sectors) {
   const sector = noun;
   add('contratos-' + slug, {
+    name: 'Contratos registrados · ' + sector[0].toUpperCase() + sector.slice(1),
     category: 'Actividad y empleo', measure: 'flujo', breakdownOf: 'contratos', comparability: c('contratos-sepe-sector', 'Contratos del SEPE por sector. Solo se comparan entre sí; pueden no sumar el total.', { seasonal: true }),
     description: `Contratos registrados en el mes en el sector ${sector}.`, synonyms: [`contratos de ${sector}`, `contratos en ${sector}`, `contratación en ${sector}`],
   });
   add('residentes-' + slug, {
+    name: 'Personas afiliadas por residencia · ' + sector[0].toUpperCase() + sector.slice(1),
     category: 'Actividad y empleo', measure: 'stock', breakdownOf: 'afiliados-residencia', comparability: c('afiliados-ive-residencia-sector', 'Afiliados por residencia según sector de actividad (IVE).'),
     description: `Personas afiliadas residentes en el municipio con actividad en ${sector}.`, synonyms: [`afiliados en ${sector}`, `afiliados residentes en ${sector}`, `afiliación en ${sector} por residencia`],
   });
 }
 add('residentes-varias-secciones', {
+  name: 'Personas afiliadas por residencia · Varias secciones',
   category: 'Actividad y empleo', measure: 'stock', breakdownOf: 'afiliados-residencia', comparability: c('afiliados-ive-residencia-sector', 'Afiliados por residencia según sector de actividad (IVE).'),
   description: 'Personas afiliadas residentes con actividad en más de una sección.', synonyms: ['afiliados en varias secciones', 'afiliados con varias actividades'],
 });
 for (const [slug, label] of [['industria', 'industria'], ['construccion', 'construcción'], ['comercio', 'comercio, transporte y hostelería'], ['servicios', 'otros servicios']] as const) {
   add('empresa-' + slug, {
+    name: 'Empresas activas · ' + label[0].toUpperCase() + label.slice(1),
     category: 'Actividad y empleo', measure: 'stock', breakdownOf: 'empresas', discontinuities: [dirceBreak], comparability: c('empresas-dirce-sector', rules.dirceSector),
     description: `Empresas activas con sede en el municipio cuya actividad principal es ${label}.`,
     synonyms: [`empresas de ${label}`, `empresas de ${slug}`, `empresas del sector ${slug}`],
@@ -203,9 +209,10 @@ for (const [slug, label] of [['industria', 'industria'], ['construccion', 'const
 for (const [sexSlug, sex] of sexes) {
   for (const [ageSlug, age, short] of ageGroups) {
     add(`paro-${sexSlug}-${ageSlug}`, {
+      name: `Paro por sexo y edad · ${sex[0].toUpperCase() + sex.slice(1)} ${age}`,
       category: 'Actividad y empleo', measure: 'stock', breakdownOf: 'paro-total-fuente', comparability: c('paro-sepe-xls', rules.paroXls, { seasonal: true }),
       description: `Personas en paro registrado, ${sex} ${age} (distribución XLS del SEPE).`,
-      synonyms: [`paro de ${sex} ${age}`, `paro ${sex} ${short}`, `${sex} en paro ${age}`],
+      synonyms: [`paro de ${sex} ${age}`, `paro ${sex} ${short}`, `${sex} en paro ${age}`, `paro de ${sex}`, `paro ${sex}`],
     });
   }
 }

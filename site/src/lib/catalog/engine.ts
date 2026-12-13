@@ -85,7 +85,7 @@ export function createStatistics(input: { municipalities: readonly Municipality[
     return hit;
   }
 
-  function resolveMunicipality(text: string): Result<{ municipality: Municipality; match: 'codigo' | 'exacta' | 'parcial' }> {
+  function resolveMunicipality(text: string, options: { prefixOnly?: boolean } = {}): Result<{ municipality: Municipality; match: 'codigo' | 'exacta' | 'parcial' }> {
     const raw = text.trim();
     if (byCode.has(raw)) return ok({ municipality: byCode.get(raw)!, match: 'codigo' });
     const q = key(raw);
@@ -93,7 +93,7 @@ export function createStatistics(input: { municipalities: readonly Municipality[
     const exact = townIndex.get(q) ?? townIndex.get(compact(raw));
     if (exact?.size === 1) return ok({ municipality: byCode.get([...exact][0])!, match: 'exacta' });
     const candidates = exact?.size ? exact : q.length < 3 ? new Set<string>() :
-      new Set(townKeys.filter(([, term]) => term.startsWith(q) || (' ' + term + ' ').includes(' ' + q + ' ')).map(([code]) => code));
+      new Set(townKeys.filter(([, term]) => term.startsWith(q) || (!options.prefixOnly && (' ' + term + ' ').includes(' ' + q + ' '))).map(([code]) => code));
     if (candidates.size === 1) {
       return ok({ municipality: byCode.get([...candidates][0])!, match: 'parcial' }, ['Coincidencia parcial con el nombre oficial.']);
     }
@@ -363,6 +363,11 @@ export function createStatistics(input: { municipalities: readonly Municipality[
     derivation, provenance, profile, checkCompatibility,
     coverage: (id: string) => { const d = indicatorOf(id); return d.ok ? ok(d.data.coverage) : d; },
     getIndicator: (id: string) => byId.get(id),
+    /** Claves normalizadas del catálogo, para que los intérpretes localicen menciones sin duplicar índices. */
+    lexicon: () => ({
+      municipalities: new Map([...townIndex].map(([k, codes]) => [k, [...codes]] as const)),
+      indicators: termIndex.reduce((map, [k, id]) => map.set(k, [...new Set([...(map.get(k) ?? []), id])]), new Map<string, string[]>()),
+    }),
   };
 }
 

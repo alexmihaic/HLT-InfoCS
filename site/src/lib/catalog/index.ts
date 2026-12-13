@@ -31,7 +31,7 @@ const bases: IndicatorBase[] = [...meta].map(([id, source]) => {
   const atlas = atlasIndicators.find(item => item.id === id);
   if (atlas && atlas.category !== ed.category) throw new Error('Categoría distinta de la del Atlas en el catálogo: ' + id);
   return {
-    id, name: source.name, description: ed.description, category: ed.category,
+    id, name: ed.name ?? source.name, description: ed.description, category: ed.category,
     synonyms: ed.synonyms, preferredFor: ed.preferredFor ?? [],
     kind: ed.derived ? 'derivado' : 'observado', measure: ed.measure, unit: source.unit, digits: source.digits,
     organization: source.organization, sourceUrl: source.sourceUrl,
@@ -66,7 +66,10 @@ export function staticCatalog() {
     schema_version: '1.0.0',
     generated_by: 'DATA-01',
     note: 'Catálogo de definiciones, cobertura y procedencia. Los valores permanecen en las distribuciones referenciadas.',
-    municipalities: { count: municipalities.length, reference: municipalityReference, reference_date: municipalityReferenceDate },
+    municipalities: {
+      count: municipalities.length, reference: municipalityReference, reference_date: municipalityReferenceDate,
+      list: municipalities.map(({ code, name, variants }) => ({ code, name, variants })),
+    },
     availability: availabilityLabels,
     operations,
     families: catalogFamilies,

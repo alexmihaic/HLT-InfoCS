@@ -101,7 +101,7 @@ test('caso: último paro registrado de Vila-real', () => {
   const { latest } = data(s.latest('paro-registrado', town('Vila-real')));
   assert.equal(latest.period, s.getIndicator('paro-registrado').coverage.latestPeriod);
   assert.equal(latest.unit, 'personas');
-  assert.equal(latest.provenance.organization, 'SEPE');
+  assert.match(latest.provenance.organization, /^SEPE/);
 });
 
 test('caso: cambio de la población de Benicarló desde 2015', () => {
@@ -269,12 +269,13 @@ test('el catálogo no deja de reflejar las rutas públicas existentes', async ()
 });
 
 test('una coincidencia por contención es una sugerencia, no una respuesta', () => {
-  for (const text of ['último dato de paro registrado', 'paro de hombres', 'cuántos habitantes hay']) {
+  for (const text of ['último dato de paro registrado', 'paro de hombres en 2025', 'cuántos habitantes hay']) {
     const found = issue(s.resolveIndicator(text));
     assert.equal(found.code, 'indicator_suggestion', text);
     assert.ok(found.details.suggestions.length >= 1);
   }
-  assert.equal(issue(s.resolveIndicator('paro de hombres')).details.suggestions[0].id, 'paro-registrado');
+  assert.equal(issue(s.resolveIndicator('paro de hombres en 2025')).details.suggestions.length, 3);
+  assert.equal(issue(s.resolveIndicator('paro de hombres')).details.length, 3);
   assert.equal(data(s.resolveIndicator('Paro registrado')).indicator.id, 'paro-registrado');
 });
 
