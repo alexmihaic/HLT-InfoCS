@@ -10,7 +10,7 @@ from tempfile import mkdtemp
 
 from infocs.observatorio.contrato import digest, hash_file, municipality_catalog, read_json
 from infocs.observatorio.publicacion import write_json
-from statistics_sources import Acquisition, SOURCES
+from statistics_sources import Acquisition, SOURCES, TransientDownloadError
 from statistics_ine import IneSource, PreservedIne, project_ine
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -158,7 +158,8 @@ def execute(output, selected, previous=None, ine_archive=None):
             if changes["revisiones"]:
                 report["alertas"].append(f"{name}: revisar cambios históricos")
         except Exception as error:
-            entry.update(estado="fallo", error=f"{type(error).__name__}: {error}")
+            entry.update(estado="fallo", transitorio=isinstance(error, TransientDownloadError),
+                         error=f"{type(error).__name__}: {error}")
             report["alertas"].append(f"{name}: {entry['error']}")
         finally:
             print(name, entry["estado"], entry.get("error", ""), flush=True)

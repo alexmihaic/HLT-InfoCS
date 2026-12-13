@@ -24,6 +24,10 @@ SEPE = "https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/datos-estadisti
 IVE = "https://bdo.gva.es/bdo/res_optimo_static.php?cons=V0200_C2D0243&idioma=cas&form=csvcoma&nperiodo=20"
 
 
+class TransientDownloadError(OSError):
+    """Fallo de conectividad o respuesta HTTP recuperable."""
+
+
 def limit(url):
     return 200_000_000 if url == employment.DIRCE else MAX_BYTES
 
@@ -48,17 +52,25 @@ def transfer(url, path, timeout, tls):
     # No se sigue ninguna redirección automáticamente.
     current = url
     for hop in range(2):
-        result = subprocess.run([
+        command = [
             "curl.exe" if os.name == "nt" else "curl", "--disable",
             *tls, "--compressed", "--retry", "2", "--retry-max-time", str(timeout),
             "--silent", "--show-error", "--fail", "--proto", "=https",
             "--connect-timeout", "15", "--max-time", str(timeout),
             "--max-filesize", str(limit(url)), "--output", str(path),
             "--write-out", "%{http_code} %{redirect_url}", "--url", current,
-        ], capture_output=True, timeout=2 * timeout + 5)
-        if result.returncode:
-            raise OSError(result.stderr.decode(errors="replace")[:400])
+        ]
+        try:
+            result = subprocess.run(command, capture_output=True, timeout=2 * timeout + 5)
+        except subprocess.TimeoutExpired as error:
+            raise TransientDownloadError("Tiempo de descarga agotado") from error
         status, _, redirect = result.stdout.decode().partition(" ")
+        if result.returncode:
+            transient = result.returncode in {6, 7, 18, 28, 52, 55, 56} or status in {
+                "408", "429", "500", "502", "503", "504",
+            }
+            error = TransientDownloadError if transient else OSError
+            raise error(result.stderr.decode(errors="replace")[:400])
         if status == "200":
             return current
         if (hop or status not in {"301", "302", "307", "308"}

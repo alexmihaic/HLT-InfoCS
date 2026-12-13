@@ -1,17 +1,24 @@
 name: AUTO-02 · Estadísticas multifuente
 
 on:
+  schedule:
+    - cron: "23 5 * * *"  # UTC
   workflow_dispatch:
     inputs:
       fuente:
         description: Fuente estadística
         type: choice
         required: true
-        default: todas
-        options: [todas, dirce, poblacion, adrh, tgss, ive, sepe]
+        default: vencidas
+        options: [vencidas, verificar, todas, dirce, poblacion, adrh, tgss, ive, sepe]
+      inventarios:
+        description: Solo para verificar e inicializar el estado con IDs de ejecuciones separados por comas
+        type: string
+        required: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: statistics-multisource
@@ -34,10 +41,14 @@ jobs:
       - name: Adquirir y validar
         env:
           SOURCE: ${{ inputs.fuente }}
+          GH_TOKEN: ${{ github.token }}
+          IMPORT_RUNS: ${{ inputs.inventarios }}
         run: |
           args=(--output "$RUNNER_TEMP/auto-02")
-          if [[ "$SOURCE" != todas ]]; then args+=(--source "$SOURCE"); fi
-          python scripts/prepare_multisource_candidate.py "${args[@]}"
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then exit 1; fi
+          if [[ -n "$SOURCE" && "$SOURCE" != vencidas ]]; then args+=(--source "$SOURCE"); fi
+          if [[ -n "$IMPORT_RUNS" ]]; then args+=(--import-runs "$IMPORT_RUNS"); fi
+          python scripts/multisource_state.py "${args[@]}" --state-output "$RUNNER_TEMP/estado.json"
 
       - name: Preparar el inventario incluso con fallos parciales
         id: inventory
@@ -51,11 +62,21 @@ jobs:
           du -ab "$folder"
           echo "folder=$folder" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.inventory.outcome == 'success'
+      - id: upload_inventory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.inventory.outputs.folder != ''
         with:
           name: auto-02-inventario
           path: ${{ steps.inventory.outputs.folder }}
           compression-level: 6
           if-no-files-found: error
           retention-days: 14
+
+      - name: Conservar el estado acumulado después del inventario
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.run_attempt == '1' && steps.upload_inventory.outcome == 'success' && github.ref == 'refs/heads/main'
+        with:
+          name: auto-02-estado
+          path: ${{ runner.temp }}/estado.json
+          if-no-files-found: error
+          retention-days: 45
