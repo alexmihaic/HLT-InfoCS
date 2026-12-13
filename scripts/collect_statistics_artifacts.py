@@ -1,4 +1,4 @@
-"""Collect and verify AUTO-01 GitHub Actions artifacts in the local archive."""
+"""Collect and verify AUTO-01 and AUTO-02 GitHub Actions artifacts in the local archive."""
 
 import argparse
 from bisect import bisect_right
@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 from zlib import error as ZlibError
 
+import multisource_inventory as multi
 from archive_statistics_run import ARCHIVE, archive_run, verify_originals, verify_run
 from infocs.observatorio.contrato import SEPE_FILE, hash_file, read_json
 from infocs.observatorio.corte import INE_INPUTS, MAX_BYTES, RECEIPTS
@@ -70,7 +71,7 @@ def validate_id(value):
     return value
 
 
-def run_attempts(api, run):
+def run_attempts(api, run, inventory=ARTIFACTS):
     run_id = validate_id(run["id"])
     artifacts = listed(api, f"{ACTIONS}/runs/{run_id}/artifacts", "artifacts")
     if artifacts:
@@ -89,7 +90,7 @@ def run_attempts(api, run):
         raise ValueError("Las fechas de inicio de los intentos no permiten atribuir los artefactos")
     for artifact in artifacts:
         name = artifact["name"]
-        if name not in ARTIFACTS:
+        if name not in inventory:
             continue
         if artifact["workflow_run"]["id"] != run_id:
             raise ValueError(f"{name}: GitHub lo atribuye a otra ejecución")
@@ -192,7 +193,10 @@ def collect_artifact(api, run_id, attempt, name, remote, zips, extracted, now):
                 api(f"{ACTIONS}/artifacts/{metadata['id']}/zip", output=output)
         if (downloaded or not primary_exists or path == repaired) and not matches_zip(source, metadata):
             raise ValueError(f"{path.name}: tamaño o SHA-256 distinto del anunciado por GitHub")
-        extract_zip(source, name, extracted)
+        if name == multi.PACKAGE:
+            multi.extract_package(source, extracted)
+        else:
+            extract_zip(source, name, extracted)
         if downloaded:
             keep_file(source, path)
         if not receipt.exists():
@@ -290,6 +294,43 @@ def collect_attempt(api, run, artifacts, archive, now):
     return result, warnings
 
 
+def collect_multi(api, run, artifacts, archive, now):
+    run_id = validate_id(run["id"])
+    attempt = validate_id(run["run_attempt"])
+    key = str(run_id) if attempt == 1 else f"{run_id}-{attempt}"
+    result = {"ejecucion": run_id, "intento": attempt, "estado": initial_state(run),
+              "conclusion_github": run["conclusion"], "zip": {}}
+    if run["status"] != "completed":
+        return result, []
+    archive.mkdir(parents=True, exist_ok=True)
+    name = multi.PACKAGE
+    with TemporaryDirectory(prefix=".auto-02-", dir=archive) as work:
+        staged = Path(work) / key
+        staged.mkdir()
+        status = collect_artifact(api, run_id, attempt, name, artifacts.get(name),
+                                  archive / f"{key}-zips", staged, now)
+        if not status:
+            raise ValueError("Falta el paquete AUTO-02")
+        result["zip"][name] = status
+        state = multi.verify_package(staged, run)
+        destination = archive / key
+        if not destination.exists():
+            staged.rename(destination)
+        else:
+            def inventory(root):
+                return {p.relative_to(root): hash_file(p) for p in root.rglob("*") if p.is_file()}
+            if inventory(staged) != inventory(destination):
+                raise ValueError("La copia local difiere del inventario AUTO-02")
+        report = read_json(destination / "ejecucion.json")
+        data = Path(__file__).resolve().parents[1] / "site/src/data"
+        result["base_coincide_con_checkout"] = {
+            item["file"]: hash_file(data / item["file"]) == item["base"]
+            for key, item in report.items() if key in multi.PROJECTIONS
+        }
+        result.update(estado=state, archivo=str(destination))
+        return result, ["ZIP dañado conservado junto a la recuperación"] if status == "recuperado" else []
+
+
 def primary_archive():
     checkout = Path(__file__).resolve().parents[1]
     command = ["git", "-C", str(checkout), "rev-parse", "--path-format=absolute", "--git-common-dir"]
@@ -304,22 +345,28 @@ def primary_archive():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", type=Path, help="archivo de AUTO-01 (por defecto, el del clon principal)")
+    parser.add_argument("--auto-02", action="store_true", help="seleccionar el workflow multifuente")
+    parser.add_argument("--archive", type=Path, help="archivo del workflow (por defecto, el del clon principal)")
     parser.add_argument("--run-id", type=int, help="limita la revisión a una ejecución del workflow")
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     issues = False
     try:
         archive = args.archive if args.archive is not None else primary_archive()
-        runs = listed(gh_api, f"{ACTIONS}/workflows/{WORKFLOW}/runs", "workflow_runs")
+        workflow, inventory, collect = WORKFLOW, ARTIFACTS, collect_attempt
+        if args.auto_02:
+            workflow, inventory, collect = multi.WORKFLOW, (multi.PACKAGE,), collect_multi
+            if args.archive is None:
+                archive = archive.with_name("auto-02")
+        runs = listed(gh_api, f"{ACTIONS}/workflows/{workflow}/runs", "workflow_runs")
         if args.run_id is not None:
             runs = [run for run in runs if run["id"] == args.run_id]
             if not runs:
-                raise ValueError(f"{args.run_id}: no pertenece a {WORKFLOW}")
+                raise ValueError(f"{args.run_id}: no pertenece a {workflow}")
         for run in runs:
             try:
-                for attempt, artifacts in run_attempts(gh_api, run):
-                    result, warnings = collect_attempt(gh_api, attempt, artifacts, archive, now)
+                for attempt, artifacts in run_attempts(gh_api, run, inventory):
+                    result, warnings = collect(gh_api, attempt, artifacts, archive, now)
                     print(json.dumps(result, ensure_ascii=False), flush=True)
                     for warning in warnings:
                         print(f"Aviso {result['ejecucion']}/{result['intento']}: {warning}", file=sys.stderr)

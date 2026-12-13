@@ -1,0 +1,61 @@
+name: AUTO-02 · Estadísticas multifuente
+
+on:
+  workflow_dispatch:
+    inputs:
+      fuente:
+        description: Fuente estadística
+        type: choice
+        required: true
+        default: todas
+        options: [todas, dirce, poblacion, adrh, tgss, ive, sepe]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: statistics-multisource
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  adquirir:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e . -r scripts/requirements-auto02.txt
+
+      - name: Adquirir y validar
+        env:
+          SOURCE: ${{ inputs.fuente }}
+        run: |
+          args=(--output "$RUNNER_TEMP/auto-02")
+          if [[ "$SOURCE" != todas ]]; then args+=(--source "$SOURCE"); fi
+          python scripts/prepare_multisource_candidate.py "${args[@]}"
+
+      - name: Preparar el inventario incluso con fallos parciales
+        id: inventory
+        if: always()
+        run: |
+          shopt -s nullglob
+          reports=("$RUNNER_TEMP"/auto-02/*/ejecucion.json)
+          test "${#reports[@]}" -eq 1
+          folder=$(dirname "${reports[0]}")
+          cp docs/AUTO_02_ORIGINALES.md "$folder/FUENTES.md"
+          du -ab "$folder"
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.inventory.outcome == 'success'
+        with:
+          name: auto-02-inventario
+          path: ${{ steps.inventory.outputs.folder }}
+          compression-level: 6
+          if-no-files-found: error
+          retention-days: 14
