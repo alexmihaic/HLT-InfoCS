@@ -1,0 +1,125 @@
+---
+import { statistics } from '../../lib/catalog';
+import { bands, comparisonFormulas, contextIndicators, minPeers, municipalHistory, municipalPeers } from '../../lib/context/municipal';
+import { statisticsPeriod } from '../../lib/presentation/statistics';
+import { checkChange, checkValue, municipalEvidence } from '../../lib/trust/model';
+import CheckFigure from './CheckFigure.astro';
+import '../../styles/context.css';
+
+interface Props { code: string }
+const { code } = Astro.props;
+const rows = contextIndicators.flatMap(id => {
+  const def = statistics.getIndicator(id);
+  const period = def?.coverage.latestPeriod;
+  return def && period ? [{ def, period, history: municipalHistory(statistics, def, code, period), peers: municipalPeers(statistics, def, code, period) }] : [];
+});
+const number = (value: number, digits = 0, signed = false) => new Intl.NumberFormat('es-ES', {
+  maximumFractionDigits: digits, signDisplay: signed ? 'exceptZero' : 'auto',
+}).format(value);
+const percent = (value: number) => number(value, 2, true) + ' %';
+const townName = (name: string) => name.split('/')[0];
+---
+<section class="obs-cat muni-context" aria-labelledby="municipio-en-contexto">
+  <header class="obs-cat-head"><h3 id="municipio-en-contexto">Mi municipio en contexto</h3></header>
+
+  <section class="context-section" aria-labelledby="context-historia">
+    <h4 id="context-historia">Cómo ha cambiado tu municipio</h4>
+    <p class="obs-note">Comparamos el último periodo publicado de cada indicador con el de hace 1, 5 y 10 años. Para el paro usamos el mismo mes. No sustituimos periodos que faltan.</p>
+    <div class="context-list">
+      {rows.map(({ def, history }) => <details class="context-row" name="context-history" data-history={def.id}>
+        <summary>
+          <span class="context-title">{def.name}</span>
+          <span class="context-horizons">
+            {history.map(({ years, from, to, change, reason }) => <span>
+              <span class="context-meta">{years} {years === 1 ? 'año' : 'años'} · {statisticsPeriod(from, true)}–{statisticsPeriod(to, true)}</span>
+              {change ? <strong>{change.percent === null ? `${number(change.absolute, def.digits, true)} ${def.unit}` : percent(change.percent)}</strong>
+                : <span class="context-muted">{reason?.includes('archivo publicado') ? 'Sin cobertura' : 'No comparable'}</span>}
+            </span>)}
+          </span>
+        </summary>
+        <div class="context-body">
+          <p class="obs-note">Fuente: <a href={def.sourceUrl}>{def.organization}</a>. {def.id === 'renta-media' ? 'Euros nominales, sin ajuste por inflación.' : ''}</p>
+          {history.map(({ from, to, change, reason }) => <div class="context-change">
+            <p><strong>{statisticsPeriod(from)} → {statisticsPeriod(to)}</strong>: {change
+              ? <>{number(change.absolute, def.digits, true)} {def.unit}{change.percent !== null ? ` (${percent(change.percent)})` : '. Variación porcentual no definida: el valor inicial es cero.'}</>
+              : reason}</p>
+            {change && <CheckFigure check={checkChange(statistics, def.id, code, from, to)} />}
+          </div>)}
+        </div>
+      </details>)}
+    </div>
+  </section>
+
+  <section class="context-section" aria-labelledby="context-comparacion">
+    <h4 id="context-comparacion">Municipios de tamaño similar</h4>
+    <p class="obs-note">Municipios de Castellón del mismo tramo de población en el año del dato. Compartir tramo no implica similitud económica, geográfica ni social.</p>
+    <details class="obs-details context-rules">
+      <summary>Cómo elegimos los municipios y calculamos la mediana</summary>
+      <p>Usamos el padrón oficial a 1 de enero de ese año, incluso para datos mensuales. Sin padrón de ese año no asignamos tramo. Tramos de habitantes: {bands.map(b => b.label.toLowerCase()).join(' · ')}.</p>
+      <p>El total del tramo incluye tu municipio; la referencia solo usa a los demás. Cada municipio cuenta una vez, tenga los habitantes que tenga. Exigimos al menos {minPeers} municipios comparables para que uno o dos valores no dominen la referencia. No ampliamos el tramo si no se alcanza ese mínimo.</p>
+      <p>Usamos cifras directas (incluidos ceros oficiales) o, para gasto por habitante, el cálculo publicado con liquidación y padrón directos del mismo ejercicio. Excluimos cifras asignadas, suprimidas, mínimas, provisionales, estimadas o ausentes. La mediana describe únicamente a los municipios incluidos, no es un agregado ni una estimación provincial.</p>
+      <p>Los recuentos y los importes totales no son tasas: pueden variar con el tamaño incluso dentro de un mismo tramo.</p>
+    </details>
+    <div class="context-list">
+      {rows.map(({ def, period, peers }, index) => {
+        const { target, year, groupTotal, comparable, excluded, unclassified, values, median, absolute, range } = peers;
+        const ownValue = target.reason ? null : target.observation?.value ?? null;
+        const lo = Math.min(range?.[0] ?? 0, ownValue ?? Infinity);
+        const hi = Math.max(range?.[1] ?? 0, ownValue ?? -Infinity);
+        const point = (value: number) => lo === hi ? 180 : 8 + 344 * (value - lo) / (hi - lo);
+        const fmt = (value: number, signed = false) => number(value, def.digits + 1, signed) + ' ' + def.unit;
+        const source = target.observation?.provenance.documentation ?? def.sourceUrl;
+        const population = statistics.getIndicator('poblacion')!;
+        return <details class="context-row" name="context-peers" data-peers={def.id} open={index === 0}>
+          <summary>
+            <span class="context-title">{def.name}</span>
+            <span class="context-peer-summary">
+              <span class="context-meta">{statisticsPeriod(period)}{target.band ? ` · ${target.band.label} hab.` : ''}</span>
+              <span>{ownValue === null ? 'Sin valor comparable' : fmt(ownValue)} <span class="context-muted">· {median === null ? 'Sin mediana de referencia' : `Mediana: ${fmt(median)}`}</span></span>
+            </span>
+          </summary>
+          <div class="context-body">
+            <p class="obs-note">Fuente: <a href={source}>{def.organization}</a>{def.kind === 'derivado' ? ' · Cifra por habitante calculada por InfoCs' : ''}.</p>
+            {target.band ? <p>Padrón de {year}: <strong>{number(target.population!)} habitantes</strong>. <strong>{groupTotal}</strong> municipios en el tramo (incluido el tuyo). De los {groupTotal - 1} restantes: <strong>{comparable.length}</strong> con dato comparable y <strong>{excluded.length}</strong> excluidos.</p>
+              : <p>Sin padrón válido de {year} para este municipio: no se puede asignar un tramo.</p>}
+            {target.reason && <p><strong>Tu municipio:</strong> {target.reason}. No se calcula su diferencia.</p>}
+            {target.band && median === null && <p>No mostramos mediana ni rango: hacen falta al menos {minPeers} <em>otros</em> municipios con datos comparables.</p>}
+            {range && median !== null && <>
+              <figure class="context-plot">
+                <svg viewBox="0 0 360 46" aria-hidden="true" focusable="false">
+                  <path d="M8 28H352" class="context-axis" />
+                  {values.map((value, i) => <circle cx={point(value)} cy={27 + (i % 3 - 1) * 6} r="2.4" class="context-dot" />)}
+                  <line x1={point(median)} x2={point(median)} y1="3" y2="38" class="context-median" />
+                  {ownValue !== null && <path d="M0 -5L5 0L0 5L-5 0Z" transform={`translate(${point(ownValue)} 40)`} class="context-target" />}
+                </svg>
+                <figcaption>Puntos: municipios comparables · Línea discontinua: mediana · Rombo: tu municipio, si tiene dato comparable.</figcaption>
+              </figure>
+              <p><strong>Rango de los otros municipios:</strong> {fmt(range[0])} – {fmt(range[1])}.</p>
+              {absolute !== null && <p><strong>Diferencia respecto a la mediana:</strong> {fmt(absolute, true)}{peers.percent !== null ? ` (${percent(peers.percent)}).` : '. Sin diferencia porcentual: la mediana es cero.'}</p>}
+            </>}
+            <details class="obs-details context-evidence">
+              <summary>Comprobar la comparación · municipios, fórmulas y datos de entrada</summary>
+              <p><strong>Regla del indicador:</strong> {def.comparability.rule}</p>
+              <p><strong>Mediana:</strong> {comparisonFormulas.median} <strong>Rango:</strong> {comparisonFormulas.range}</p>
+              <p><strong>Diferencia absoluta:</strong> {comparisonFormulas.absolute} <strong>Porcentual:</strong> {comparisonFormulas.percent}</p>
+              {def.formula && <p><strong>Valor de entrada:</strong> {def.formula.expression}. Se usa la cifra por habitante ya publicada, redondeada a dos decimales.</p>}
+              {target.band && <p>Fuera del tramo: {statistics.municipalities.length - groupTotal - unclassified.length} municipios. Sin padrón válido en {year}: {unclassified.length}{unclassified.length ? <> ({unclassified.map((town, i) => <>{i > 0 && ', '}<a href={`/municipios/${town.code}/`}>{townName(town.name)}</a></>)})</> : ''}.</p>}
+              <CheckFigure check={checkValue(statistics, def.id, code, period)} />
+              {(comparable.length > 0 || excluded.length > 0) && <ul class="context-members" aria-label="Otros municipios del tramo">
+                {[...comparable, ...excluded].map(town => <li>
+                  <a href={`/municipios/${town.code}/#municipio-en-contexto`}>{townName(town.name)}</a>
+                  <span>{number(town.population!)} hab. · {town.reason ? `Excluido: ${town.reason}` : fmt(town.observation!.value!)}
+                    {town.numerator !== null && <> · gasto liquidado: {number(town.numerator, 2)} €</>}</span>
+                  <span class="context-exports">
+                    {municipalEvidence(def, town.code) && <a href={municipalEvidence(def, town.code)!} aria-label={`Serie JSON de ${townName(town.name)}`}>Serie JSON</a>}
+                    {def.id !== 'poblacion' && <a href={municipalEvidence(population, town.code)!} aria-label={`Padrón JSON de ${townName(town.name)}`}>Padrón JSON</a>}
+                  </span>
+                </li>)}
+              </ul>}
+            </details>
+          </div>
+        </details>;
+      })}
+    </div>
+  </section>
+</section>

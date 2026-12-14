@@ -7,6 +7,7 @@ import { financeSeries } from '../lib/presentation/municipalFinance';
 import { liquidationCoverage, liquidationCoverageTotal } from '../lib/data/municipalLiquidation';
 import { liquidationSeries } from '../lib/presentation/municipalLiquidation';
 import { municipalityByCode } from '../lib/data/municipalities';
+import MunicipalContext from './statistics/MunicipalContext.astro';
 import MunicipalEmployment from './statistics/MunicipalEmployment.astro';
 import MunicipalHousing from './statistics/MunicipalHousing.astro';
 import FunctionalSpending from './statistics/FunctionalSpending.astro';
@@ -96,6 +97,7 @@ const anchor = (id: string) => `indicator-${id}`;
 
   <nav class="obs-nav" aria-label="Categorías del observatorio">
     <ul>
+      <li><a href="#municipio-en-contexto">Mi municipio en contexto</a></li>
       {groups.map(group => <li><a href={`#observatorio-${group.id}`}>{group.label}</a></li>)}
       <li><a href="#observatorio-actividad-empleo">Actividad y empleo</a></li>
       <li><a href="#observatorio-vivienda">Vivienda</a></li>
@@ -111,6 +113,8 @@ const anchor = (id: string) => `indicator-${id}`;
       return model && <StatisticsCard series={model} href={`#${anchor(id)}`} />;
     })}</ul>
   </section>
+
+  <MunicipalContext {code} />
 
   {groups.map(group => <section class="obs-cat" aria-labelledby={`observatorio-${group.id}`}>
     <header class="obs-cat-head">

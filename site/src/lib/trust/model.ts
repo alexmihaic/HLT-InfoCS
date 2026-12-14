@@ -86,8 +86,7 @@ function subject(def: IndicatorDef, o: Observation, role: string | null, derivat
   ];
   // Las distribuciones de InfoCs son exportaciones generadas a partir del original, no distribuciones oficiales de la fuente.
   const exports = def.distributions.map(d => fact(`Distribución de InfoCs · ${d.label}`, d.formats.join(', ').toUpperCase(),
-    // La plantilla municipal acaba en punto («…/series.»); la del Atlas ya incluye «.json».
-    { href: d.path.replace('{ine}', o.municipality) + (d.path.endsWith('.') ? 'json' : '') }));
+    { href: distributionJson(d.path, o.municipality) }));
   return {
     role, municipality: { code: o.municipality, name: '' }, period: statisticsPeriod(o.period), periodKey: o.period,
     value: described.text, raw: o.raw && !(o.value !== null && [String(o.value), formatValue(o.value, def, ''), formatValue(o.value, def).split(' ')[0]].includes(String(o.raw))) && !described.text.includes(o.raw) ? o.raw : null,
@@ -113,6 +112,15 @@ function subject(def: IndicatorDef, o: Observation, role: string | null, derivat
     warnings: stateWarning[o.availability] && !(o.availability === 'calculado' && derivationOf) ? [stateWarning[o.availability]!] : [],
     missing,
   };
+}
+
+// La plantilla municipal acaba en punto («…/series.»); la del Atlas ya incluye «.json».
+const distributionJson = (path: string, code: string) => path.replace('{ine}', code) + (path.endsWith('.') ? 'json' : '');
+
+/** Evidencia compacta por integrante de un cálculo con muchos municipios (CONTEXT-01). */
+export function municipalEvidence(def: IndicatorDef, code: string): string | null {
+  const distribution = def.distributions.find(d => d.path.includes('{ine}') && d.formats.includes('json'));
+  return distribution ? distributionJson(distribution.path, code) : null;
 }
 
 function linksFor(def: IndicatorDef, codes: readonly string[], period: string | null): { label: string; href: string }[] {
@@ -210,8 +218,12 @@ export function checkChange(stats: Statistics, indicator: string, code: string, 
   return assemble(def, [{ code, name: townName(stats, code) }], [a, b], ['Valor inicial', 'Valor final'], {
     summary: `InfoCs resta dos valores publicados de la misma serie: ${describeObservation(b, def).text} de ${statisticsPeriod(b.period)} menos ${describeObservation(a, def).text} de ${statisticsPeriod(a.period)}.`,
     formula: `${formula.absolute} = ${signed(absolute, def)}. ${percent === null ? 'Variación porcentual: no definida.' : `${formula.percent} = ${percent.toFixed(2).replace('.', ',')} %`}`,
-    inputs: [a, b].map(o => ({ label: `${statisticsPeriod(o.period)} · ${availabilityLabels[o.availability].toLowerCase()}`, value: describeObservation(o, def).text, organization: o.provenance.organization })),
-    limitations: ['La variación compara solo los dos periodos elegidos: no describe los intermedios.', ...result.notes],
+    inputs: [a, b].flatMap(o => [
+      { label: `${statisticsPeriod(o.period)} · ${availabilityLabels[o.availability].toLowerCase()}`, value: describeObservation(o, def).text, organization: o.provenance.organization },
+      ...(derivationOf(stats, o)?.inputs ?? []),
+    ]),
+    limitations: ['La variación compara solo los dos periodos elegidos: no describe los intermedios.',
+      ...(def.formula ? [`Cada extremo se calcula así: ${def.formula.expression}. Se usan los valores ya publicados por InfoCs.`] : []), ...result.notes],
   });
 }
 
