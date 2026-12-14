@@ -24,8 +24,10 @@ test('every generated page has one set of icon metadata', async () => {
         for (const name of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'site.webmanifest']) {
           assert.equal((head.match(new RegExp(`href="/${name.replace('.', '\\.')}"`, 'g')) ?? []).length, 1, name);
         }
-        assert.equal((head.match(/name="theme-color"/g) ?? []).length, 1);
-        assert.match(head, /name="theme-color" content="#07111d"/);
+        // Un color de interfaz por modo: el oscuro conserva el azul de marca y el claro usa el papel.
+        assert.equal((head.match(/name="theme-color"/g) ?? []).length, 2);
+        assert.match(head, /name="theme-color" content="#07111d" media="\(prefers-color-scheme: dark\)"/);
+        assert.match(head, /name="theme-color" content="#f4f1ea" media="\(prefers-color-scheme: light\)"/);
         pages++;
       }
     }

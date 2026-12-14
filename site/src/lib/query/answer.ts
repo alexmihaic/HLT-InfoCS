@@ -12,10 +12,18 @@ export interface AnswerSource {
   sha256: string | null; consultedAt: string | null; preservedAt: string | null; period: string;
 }
 export interface AnswerTable { caption: string; columns: string[]; rows: { cells: string[]; tone?: 'break' | 'missing' | 'derived' }[] }
+/** Cifra protagonista de la respuesta, separada de su unidad y de su periodo para poder jerarquizarla. */
+export interface AnswerFigure { label?: string; text: string; unit: string | null; period: string | null; exact: boolean }
+/** Valor de cada municipio en una comparación. `share` es la proporción sobre el mayor valor (solo para dibujar la barra). */
+export interface AnswerEntry { label: string; value: string; exact: boolean; share: number | null }
 export interface Answer {
   kind: 'value' | 'series' | 'change' | 'compare' | 'ambiguous' | 'clarify' | 'incomplete' | 'refusal';
   title: string;
   headline: string | null;
+  figure: AnswerFigure | null;
+  /** Variación porcentual cuando la respuesta es un cambio entre dos periodos. */
+  percent: string | null;
+  entries: AnswerEntry[];
   availability: { state: Availability; label: string } | null;
   interpreted: { municipalities: string[]; indicator: string | null; period: string | null; unit: string | null };
   details: { label: string; value: string }[];
@@ -44,7 +52,16 @@ export function formatValue(value: number, def: IndicatorDef, unit = def.unit): 
   return label === '€' ? text + ' €' : text + ' ' + label;
 }
 const signed = (value: number, def: IndicatorDef, unit = def.unit) => (value > 0 ? '+' : value < 0 ? '−' : '') + formatValue(Math.abs(value), def, unit);
+const signedNumber = (value: number, def: IndicatorDef) => (value > 0 ? '+' : value < 0 ? '−' : '') + fixed(def.digits).format(Math.abs(value));
+const signedPercent = (value: number) => (value > 0 ? '+' : value < 0 ? '−' : '') + number.format(Math.abs(value)) + ' %';
 const periodLabel = (period: string) => statisticsPeriod(period);
+/** Etiquetas breves para las tablas de series, donde el estado se repite en cada fila. */
+const shortAvailability: Readonly<Record<Availability, string>> = {
+  directo: 'Directo', cero_oficial: 'Cero oficial', asignado: 'Asignado INE', estimacion: 'Estimación', provisional: 'Provisional',
+  calculado: 'Cálculo InfoCs', suprimido: 'Suprimido', minimo: 'Mínimo', ausente: 'Sin dato', sin_fila: 'Sin fila',
+  fuera_de_archivo: 'Fuera del archivo', pendiente: 'Pendiente',
+};
+const isNumeric = (o: Observation) => o.value !== null && valueAvailabilities.has(o.availability);
 
 /** Texto de la cifra de una observación, sin convertir ausencias o supresiones en números. */
 export function describeObservation(o: Observation, def: IndicatorDef): { text: string; exact: boolean } {
@@ -68,6 +85,12 @@ const caveat = (o: Observation): string | null => ({
   ausente: 'La fuente no publica este dato: no equivale a cero.',
 }[o.availability as string] ?? null);
 
+function figureOf(o: Observation, def: IndicatorDef): AnswerFigure {
+  return isNumeric(o)
+    ? { text: fixed(def.digits).format(o.value!), unit: unitLabel(o.unit), period: periodLabel(o.period), exact: true }
+    : { text: describeObservation(o, def).text, unit: null, period: periodLabel(o.period), exact: false };
+}
+
 function source(o: Observation, def: IndicatorDef): AnswerSource {
   const p = o.provenance;
   return {
@@ -78,7 +101,7 @@ function source(o: Observation, def: IndicatorDef): AnswerSource {
 const uniqueSources = (items: AnswerSource[]) => [...new Map(items.map(item => [(item.url ?? item.documentation) + '|' + item.period, item])).values()];
 
 const empty = (kind: Answer['kind'], title: string): Answer => ({
-  kind, title, headline: null, availability: null, interpreted: { municipalities: [], indicator: null, period: null, unit: null },
+  kind, title, headline: null, figure: null, percent: null, entries: [], availability: null, interpreted: { municipalities: [], indicator: null, period: null, unit: null },
   details: [], tables: [], notes: [], message: null, sources: [], links: [], alternatives: [],
 });
 
@@ -218,7 +241,7 @@ function build(stats: Statistics, it: Interpretation): Answer | null {
     a.interpreted = interpreted(def);
     a.message = issue.message;
     a.notes = [`Código: ${issue.code}`];
-    a.links = linksFor(def, towns.map(t => t.code));
+    a.links = linksFor(def, towns);
     a.alternatives = [{ label: 'Último dato publicado', q: question(def, townNames) }];
     return Object.assign(a, extra);
   };
@@ -227,7 +250,7 @@ function build(stats: Statistics, it: Interpretation): Answer | null {
     a.interpreted = interpreted(def, period ? periodLabel(period) : null);
     if (observations[0]) a.interpreted.unit = unitLabel(observations[0].unit);
     a.sources = uniqueSources(observations.map(o => source(o, def)));
-    a.links = linksFor(def, towns.map(t => t.code), period);
+    a.links = linksFor(def, towns, period);
     a.notes.push(...new Set(observations.map(caveat).filter((n): n is string => !!n)));
     return a;
   };
@@ -246,7 +269,7 @@ function build(stats: Statistics, it: Interpretation): Answer | null {
       for (const year of [...new Set(ends)]) a.alternatives.push({ label: `Comparar en ${year}`, q: question(def, townNames, { kind: 'year', year }, 'Comparar ') });
       a.alternatives.push({ label: 'Comparar en el último periodo publicado', q: question(def, townNames, undefined, 'Comparar ') });
       for (const t of towns) a.alternatives.push({ label: `Evolución en ${short(t.name)}`, q: question(def, [short(t.name)], spec?.kind === 'range' ? spec : undefined, 'Evolución de ') });
-      a.links = linksFor(def, towns.map(t => t.code)).filter(l => l.href.startsWith('/comparador/'));
+      a.links = linksFor(def, towns).filter(l => l.href.startsWith('/comparador/'));
       return a;
     }
     let period: string | undefined;
@@ -257,12 +280,18 @@ function build(stats: Statistics, it: Interpretation): Answer | null {
     }
     const codes = towns.map(t => t.code);
     const result = towns.length === 2 ? stats.difference(def.id, codes[0], codes[1], period) : stats.compare(def.id, codes, period);
-    if (!result.ok) return refuse(result.issue, { links: linksFor(def, codes) });
+    if (!result.ok) return refuse(result.issue, { links: linksFor(def, towns) });
     const entries = 'entries' in result.data ? result.data.entries : [result.data.a, result.data.b];
     const a = base('compare', `${def.name}: ${townsText(townNames)}`, entries, result.data.period);
     a.headline = entries.map(o => `${short(towns.find(t => t.code === o.municipality)!.name)}: ${describeObservation(o, def).text}`).join(' · ');
     a.availability = { state: 'directo', label: 'Todos los valores son comparables en este periodo' };
+    const top = Math.max(1, ...entries.map(o => Math.abs(o.value ?? 0)));
+    a.entries = entries.map(o => ({
+      label: short(towns.find(t => t.code === o.municipality)!.name), value: describeObservation(o, def).text,
+      exact: isNumeric(o), share: isNumeric(o) ? Math.abs(o.value!) / top : null,
+    }));
     if ('absolute' in result.data) {
+      a.figure = { label: `Diferencia (${townNames[0]} − ${townNames[1]})`, text: signedNumber(result.data.absolute, def), unit: unitLabel(entries[0].unit), period: periodLabel(result.data.period), exact: true };
       a.details.push({ label: `Diferencia (${townNames[0]} − ${townNames[1]})`, value: signed(result.data.absolute, def, entries[0].unit) });
       if (result.data.ratio !== null) a.details.push({ label: 'Cociente', value: number.format(result.data.ratio) + ' veces' });
       a.details.push({ label: 'Fórmula', value: result.data.formula.absolute });
@@ -315,7 +344,7 @@ function build(stats: Statistics, it: Interpretation): Answer | null {
       columns: ['Periodo', 'Valor', 'Estado'],
       rows: limited.flatMap(o => {
         const d = describeObservation(o, def);
-        const row = { cells: [periodLabel(o.period), d.text, availabilityLabels[o.availability]], tone: d.exact ? undefined : 'missing' as const };
+        const row = { cells: [periodLabel(o.period), d.text, shortAvailability[o.availability]], tone: d.exact ? undefined : 'missing' as const };
         const split = [...breaks].find(b => o.period >= b && (limited.indexOf(o) === 0 || limited[limited.indexOf(o) - 1].period < b));
         return split ? [{ cells: ['Ruptura', series.data.discontinuities.find(x => x.before === split)!.reason, ''], tone: 'break' as const }, row] : [row];
       }),
@@ -325,7 +354,9 @@ function build(stats: Statistics, it: Interpretation): Answer | null {
       changeResult = stats.change(def.id, code, from, to);
       if (changeResult.ok) {
         const c = changeResult.data;
-        a.headline = `${signed(c.absolute, def, c.to.unit)}${c.percent === null ? '' : ` (${c.percent > 0 ? '+' : c.percent < 0 ? '−' : ''}${number.format(Math.abs(c.percent))} %)`}`;
+        a.headline = `${signed(c.absolute, def, c.to.unit)}${c.percent === null ? '' : ` (${signedPercent(c.percent)})`}`;
+        a.figure = { text: signedNumber(c.absolute, def), unit: unitLabel(c.to.unit), period: `${periodLabel(c.from.period)} → ${periodLabel(c.to.period)}`, exact: true };
+        a.percent = c.percent === null ? null : signedPercent(c.percent);
         a.availability = { state: 'calculado', label: 'Cálculo de InfoCs entre dos datos publicados' };
         a.details.push(
           { label: `Valor inicial (${periodLabel(c.from.period)})`, value: describeObservation(c.from, def).text },
@@ -383,6 +414,7 @@ function build(stats: Statistics, it: Interpretation): Answer | null {
 function valueAnswer(a: Answer, o: Observation, def: IndicatorDef, stats: Statistics, extra: string[]): Answer {
   const d = describeObservation(o, def);
   a.headline = d.text;
+  a.figure = figureOf(o, def);
   a.availability = { state: o.availability, label: availabilityLabels[o.availability] };
   const derivation = stats.derivation(o);
   if (derivation) {
@@ -399,8 +431,9 @@ function valueAnswer(a: Answer, o: Observation, def: IndicatorDef, stats: Statis
   return a;
 }
 
-function linksFor(def: IndicatorDef, codes: string[], period: string | null = null): { label: string; href: string }[] {
-  const links = codes.map(code => ({ label: codes.length > 1 ? `Ficha municipal (${code})` : 'Ficha municipal', href: `/municipios/${code}/` }));
+function linksFor(def: IndicatorDef, towns: readonly { code: string; name: string }[], period: string | null = null): { label: string; href: string }[] {
+  const codes = towns.map(town => town.code);
+  const links = towns.map(town => ({ label: towns.length > 1 ? `Ficha municipal (${short(town.name)})` : 'Ficha municipal', href: `/municipios/${town.code}/` }));
   if (def.distributions.some(d => d.id === 'atlas')) {
     const usable = period && def.periods.includes(period) && !(def.id === 'empresas' && period < '2023');
     const atlas = new URLSearchParams({ indicador: def.id, ...(usable ? { periodo: period! } : {}), ...(codes.length === 1 ? { municipio: codes[0] } : {}) });

@@ -15,12 +15,20 @@ const status = await loadPortalStatus(data.sources.map(source => source.sourceId
 const coverage = new Map(sourceCoverage(data.sources, status).map(source => [source.sourceId, source]));
 ---
 
-<BaseLayout title="Fuentes y cobertura" description="Organismos de origen, disponibilidad editorial y método de organización de InfoCs." currentPage="sources">
+<BaseLayout editorial title="Fuentes y cobertura" description="Procedencia y cobertura de las estadísticas municipales y de las publicaciones administrativas de InfoCs." currentPage="sources">
   <section class="page-intro coverage-intro" aria-labelledby="page-title">
     <h1 id="page-title">Fuentes y cobertura</h1>
-    <p class="lede">Consulta qué incluye cada fuente, cuándo se consultó y dónde abrir el original.</p>
+    <p class="lede">Consulta de dónde proceden las estadísticas municipales y las publicaciones administrativas, y qué cobertura tiene cada fuente.</p>
   </section>
 
+  <section class="rule-section" aria-labelledby="statistics-sources">
+    <h2 id="statistics-sources">Estadísticas municipales</h2>
+    <p>Consulta los organismos de origen, las unidades y las distribuciones disponibles en el <a href="/catalogo/indicadores.json">catálogo de indicadores (JSON)</a>. La cobertura varía por indicador, municipio y periodo.</p>
+    <p>Los <a href="/municipios/">observatorios municipales</a> muestran la procedencia y la metodología al desplegar cada indicador. El <a href="/atlas/">Atlas</a> permite consultar el origen y la disponibilidad del dato que se representa en el mapa.</p>
+  </section>
+
+  <section aria-labelledby="publication-sources">
+    <h2 id="publication-sources">Publicaciones administrativas</h2>
   {data.sources.length === 0
     ? <EmptyState message="Todavía no hay fuentes configuradas para el portal." />
     : <section class="source-directory" aria-label="Directorio de fuentes">
@@ -66,6 +74,7 @@ const coverage = new Map(sourceCoverage(data.sources, status).map(source => [sou
         })}
       </ol>
     </section>}
+  </section>
 
   <p class="fact-note coverage-retention">Si una consulta falla, las publicaciones ya incorporadas siguen disponibles.</p>
 

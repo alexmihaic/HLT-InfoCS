@@ -10,7 +10,7 @@ const data = await loadPortalData();
 const items = changeItems(data);
 ---
 
-<BaseLayout title="Cambios observados" description="Historial de cambios que InfoCs ha observado en publicaciones oficiales." currentPage="changes"
+<BaseLayout editorial title="Cambios observados" description="Historial de cambios que InfoCs ha observado en publicaciones oficiales." currentPage="changes"
   feeds={[{ href: INCORPORATIONS_FEED, title: 'InfoCS · Incorporaciones' }, { href: UPDATES_FEED, title: 'InfoCS · Cambios observados' }]}>
   <article data-follow-changes>
   <section class="page-intro" aria-labelledby="page-title">

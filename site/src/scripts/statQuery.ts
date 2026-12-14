@@ -1,6 +1,6 @@
 /**
  * QUERY-01 · Respuesta estadística en /buscar/. Es independiente del buscador administrativo (search.ts):
- * lee la misma URL (?q=…&municipio=…) y muestra, si la pregunta es interpretable, una tarjeta de respuesta
+ * lee la misma URL (?q=…&municipio=…) y muestra, si la pregunta es interpretable, una respuesta
  * encima de los resultados de Pagefind. Solo usa textContent: nunca inserta HTML.
  */
 import { answer, dataNeeds, isStatisticalQuery, type Answer } from '../lib/query/answer';
@@ -9,7 +9,7 @@ import { interpret } from '../lib/query/interpret';
 import { INE_MUNICIPALITY } from '../lib/presentation/municipalityIdentity';
 
 const root = document.querySelector<HTMLElement>('#stat-answer');
-const examples = document.querySelector<HTMLDetailsElement>('#stat-examples');
+const examples = document.querySelector<HTMLElement>('#stat-examples');
 
 type Engine = ReturnType<typeof createBrowserStatistics>;
 let enginePromise: Promise<Engine> | undefined;
@@ -54,47 +54,69 @@ function pairs(parent: HTMLElement, items: readonly { label: string; value: stri
   }
 }
 
+/** Etiqueta de disponibilidad: el estado se marca con una forma además del color. */
+function tag(state: string, label: string, parent: HTMLElement): HTMLElement {
+  const node = el('span', 'tag', label, parent);
+  node.dataset.state = state;
+  return node;
+}
+
 function dateText(iso: string | null): string | null {
   const match = iso && /^\d{4}-\d{2}-\d{2}/.exec(iso);
   return match ? match[0] : null;
 }
 
+const kickers: Record<Answer['kind'], string> = {
+  value: 'Dato estadístico', series: 'Evolución', change: 'Variación', compare: 'Comparación', ambiguous: 'Consulta ambigua',
+  clarify: 'Consulta por aclarar', incomplete: 'Falta información', refusal: 'Sin respuesta calculable',
+};
+
 function render(result: Answer, municipality: string | null): void {
   if (!root) return;
   root.replaceChildren();
-  const card = el('article', `stat-card stat-${result.kind}`, '', root);
+  const card = el('article', `stat stat-${result.kind}`, '', root);
   card.setAttribute('aria-labelledby', 'stat-title');
-  const kicker = { value: 'Dato estadístico', series: 'Evolución', change: 'Variación', compare: 'Comparación', ambiguous: 'Consulta ambigua',
-    clarify: 'Consulta por aclarar', incomplete: 'Falta información', refusal: 'Sin respuesta calculable' }[result.kind];
-  el('p', 'stat-kicker', kicker, card);
-  const title = el('h2', '', result.title, card);
+  const head = el('header', 'stat-head', '', card);
+  el('p', 'kicker', kickers[result.kind], head);
+  const title = el('h2', '', result.title.replaceAll('/', ' / '), head);
   title.id = 'stat-title';
-  if (result.headline) {
-    const line = el('p', 'stat-headline', result.headline, card);
-    if (result.availability && result.availability.state !== 'directo' && result.availability.state !== 'cero_oficial') line.dataset.state = result.availability.state;
-  }
-  if (result.availability) {
-    const direct = result.availability.state === 'directo' || result.availability.state === 'cero_oficial';
-    el('p', 'stat-availability', '', card).append(el('span', direct ? 'status-badge' : 'status-badge pending', result.availability.label));
-  }
-  if (result.message) el('p', 'stat-message', result.message, card);
 
-  const interpreted = result.interpreted;
-  const understood = [
-    { label: 'Municipio', value: interpreted.municipalities.map(name => name.split('/')[0]).join(' · ') },
-    { label: 'Indicador', value: interpreted.indicator ?? '' },
-    { label: 'Periodo', value: interpreted.period ?? '' },
-    { label: 'Unidad', value: interpreted.unit ?? '' },
-  ].filter(item => item.value);
-  if (understood.length) {
-    const box = el('div', 'stat-interpreted', '', card);
-    el('h3', '', 'Cómo se ha interpretado', box);
-    pairs(box, understood, 'stat-facts');
+  const body = el('div', 'stat-body', '', card);
+  const main = el('div', 'stat-main', '', body);
+  const aside = el('aside', 'stat-aside', '', body);
+
+  // ---- Respuesta principal: cifra, unidad, periodo y estado ----
+  if (result.figure) {
+    const figure = el('figure', result.figure.exact ? 'figure' : 'figure figure--missing', '', main);
+    if (result.figure.label) el('p', 'figure-label', result.figure.label, figure);
+    const value = el('p', 'figure-value', '', figure);
+    el('span', 'figure-num', result.figure.text, value);
+    if (result.figure.unit) el('span', 'figure-unit', result.figure.unit, value);
+    if (result.percent) el('span', 'figure-percent', result.percent, value);
+    const meta = el('figcaption', 'figure-meta', '', figure);
+    if (result.figure.period) el('span', 'figure-period', result.figure.period, meta);
+    if (result.availability) tag(result.availability.state, result.availability.label, meta);
+  } else {
+    if (result.headline) el('p', 'stat-headline', result.headline, main);
+    if (result.availability) tag(result.availability.state, result.availability.label, el('p', 'stat-availability', '', main));
   }
-  pairs(card, result.details, 'stat-facts stat-details');
+  if (result.message) el('p', 'stat-message', result.message, main);
+
+  if (result.entries.length) {
+    const list = el('ul', 'stat-entries', '', main);
+    for (const entry of result.entries) {
+      const item = el('li', entry.exact ? '' : 'is-missing', '', list);
+      el('span', 'stat-entry-name', entry.label.replaceAll('/', ' / '), item);
+      const track = el('span', 'stat-entry-track', '', item);
+      if (entry.share !== null) el('span', '', '', track).style.setProperty('--share', (entry.share * 100).toFixed(2) + '%');
+      el('strong', 'stat-entry-value', entry.value, item);
+    }
+  }
+
+  pairs(main, result.details, 'stat-facts stat-details');
 
   for (const table of result.tables) {
-    const wrap = el('div', 'stat-table-wrap', '', card);
+    const wrap = el('div', 'stat-table-wrap', '', main);
     const node = el('table', 'stat-table', '', wrap);
     el('caption', '', table.caption, node);
     const head = el('tr', '', '', el('thead', '', '', node));
@@ -108,12 +130,40 @@ function render(result: Answer, municipality: string | null): void {
   }
 
   if (result.notes.length) {
-    const notes = el('ul', 'stat-notes', '', card);
+    const box = el('div', 'stat-caveats', '', main);
+    el('p', 'stat-caveats-title', 'Ten en cuenta', box);
+    const notes = el('ul', 'stat-notes', '', box);
     for (const note of result.notes) el('li', '', note, notes);
   }
 
+  if (result.alternatives.length) {
+    const box = el('div', 'stat-alternatives', '', main);
+    el('h3', '', result.kind === 'ambiguous' || result.kind === 'clarify' ? 'Elige una opción' : 'Alternativas', box);
+    const list = el('ul', '', '', box);
+    for (const alternative of result.alternatives) {
+      const item = el('li', '', '', list);
+      const link = el('a', 'stat-alternative', alternative.label, item);
+      link.href = searchHref(alternative.q, municipality);
+      if (alternative.detail) el('span', 'fact-note', alternative.detail, item);
+    }
+  }
+
+  // ---- Evidencia: interpretación, procedencia y acciones ----
+  const interpreted = result.interpreted;
+  const understood = [
+    { label: 'Municipio', value: interpreted.municipalities.map(name => name.replaceAll('/', ' / ')).join(' · ') },
+    { label: 'Indicador', value: interpreted.indicator ?? '' },
+    { label: 'Periodo', value: interpreted.period ?? '' },
+    { label: 'Unidad', value: interpreted.unit ?? '' },
+  ].filter(item => item.value);
+  if (understood.length) {
+    const box = el('details', 'stat-interpreted', '', aside);
+    el('summary', '', 'Cómo se ha interpretado', box);
+    pairs(box, understood, 'stat-facts');
+  }
+
   if (result.sources.length) {
-    const box = el('div', 'stat-sources', '', card);
+    const box = el('div', 'stat-sources', '', aside);
     el('h3', '', result.sources.length > 1 ? 'Fuentes' : 'Fuente', box);
     const list = el('ul', '', '', box);
     for (const source of result.sources) {
@@ -135,24 +185,15 @@ function render(result: Answer, municipality: string | null): void {
     }
   }
 
-  if (result.alternatives.length) {
-    const box = el('div', 'stat-alternatives', '', card);
-    el('h3', '', result.kind === 'ambiguous' || result.kind === 'clarify' ? 'Elige una opción' : 'Alternativas', box);
-    const list = el('ul', '', '', box);
-    for (const alternative of result.alternatives) {
-      const item = el('li', '', '', list);
-      const link = el('a', 'text-link', alternative.label, item);
-      link.href = searchHref(alternative.q, municipality);
-      if (alternative.detail) el('span', 'fact-note', alternative.detail, item);
-    }
-  }
+  const interpretation = aside.querySelector('.stat-interpreted');
+  if (interpretation) aside.append(interpretation);
 
   if (result.links.length) {
-    const nav = el('nav', 'stat-links municipal-actions', '', card);
+    const nav = el('nav', 'stat-links', '', main);
     nav.setAttribute('aria-label', 'Consultar en InfoCs');
     for (const item of result.links) {
       if (!item.href.startsWith('/')) continue;
-      const link = el('a', 'text-link', item.label, nav);
+      const link = el('a', 'stat-link', item.label, nav);
       link.href = item.href;
     }
   }
@@ -170,7 +211,7 @@ async function run(): Promise<void> {
   const query = params.get('q')?.trim() ?? '';
   const contextCode = params.getAll('municipio').length === 1 ? params.get('municipio') : null;
   const municipality = contextCode && INE_MUNICIPALITY.test(contextCode) ? contextCode : null;
-  if (examples) examples.open = !query;
+  if (examples) examples.hidden = !!query;
   if (!query) { hide(); return; }
   try {
     const { statistics, ensure } = await engine();
@@ -179,6 +220,7 @@ async function run(): Promise<void> {
     if (!isStatisticalQuery(interpretation)) { hide(); return; }
     root.hidden = false;
     root.setAttribute('aria-busy', 'true');
+    root.replaceChildren(el('p', 'stat-loading', 'Consultando los datos estadísticos…'));
     const needs = dataNeeds(statistics, interpretation);
     // Ambiguo con municipio: también se cargan los candidatos para mostrar su último valor.
     await ensure(needs.indicators, needs.municipalities);
@@ -190,7 +232,7 @@ async function run(): Promise<void> {
     if (current !== requestNumber || !root) return;
     root.hidden = false;
     root.replaceChildren();
-    const card = el('article', 'stat-card stat-refusal', '', root);
+    const card = el('article', 'stat stat-refusal', '', root);
     el('h2', '', 'No se pudieron cargar los datos estadísticos', card);
     el('p', 'stat-message', 'La búsqueda de publicaciones sigue disponible. Vuelve a intentarlo más tarde.', card);
   } finally {

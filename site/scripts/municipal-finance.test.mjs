@@ -60,8 +60,8 @@ test('Castelló and Palanques keep independently identifiable published readings
 test('debt charts preserve lines and only fill when the axis starts at zero', async () => {
   for (const [code, areas] of [['12040', 0], ['12005', 4]]) {
     const page = await file(code, 'index.html');
-    const start = page.indexOf('<section class="money group"');
-    const end = page.indexOf('<section class="methodology surface-panel"', start);
+    const start = page.indexOf('aria-labelledby="observatorio-dinero-publico"');
+    const end = page.indexOf('aria-labelledby="observatorio-metodologia"', start);
     const liquidation = page.indexOf('aria-labelledby="observatorio-liquidacion"', start);
     const section = page.slice(start, liquidation < 0 ? end : Math.min(end, liquidation));
 

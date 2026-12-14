@@ -1,17 +1,40 @@
 ---
 import Wordmark from './Wordmark.astro';
 ---
-
 <footer class="site-footer">
   <div class="shell footer-inner">
-    <div class="footer-copy">
+    <div class="footer-brand">
       <Wordmark />
-      <p>Castelló en datos. Una ciudadanía más fuerte. Datos verificables, fuentes originales y neutralidad editorial.</p>
+      <p>Observatorio ciudadano de la provincia de Castellón. Datos oficiales, fuentes originales y neutralidad editorial.</p>
     </div>
-    <nav class="footer-nav" aria-label="Enlaces del pie de página">
-      <a class="footer-link" href="/seguimiento/">Mi seguimiento</a>
-      <a class="footer-link" href="/fuentes/">Fuentes y cobertura</a>
-      <a class="footer-link" href="/metodologia/">Cómo trabaja InfoCs</a>
+    <nav class="footer-nav" aria-label="Explorar">
+      <h2>Explorar</h2>
+      <ul>
+        <li><a class="footer-link" href="/atlas/">Atlas municipal</a></li>
+        <li><a class="footer-link" href="/comparador/">Comparador</a></li>
+        <li><a class="footer-link" href="/municipios/">Directorio municipal</a></li>
+        <li><a class="footer-link" href="/buscar/">Buscar y preguntar</a></li>
+      </ul>
     </nav>
+    <nav class="footer-nav" aria-label="Actividad">
+      <h2>Actividad</h2>
+      <ul>
+        <li><a class="footer-link" href="/registros/">Publicaciones</a></li>
+        <li><a class="footer-link" href="/organismos/">Administraciones</a></li>
+        <li><a class="footer-link" href="/cambios/">Cambios observados</a></li>
+        <li><a class="footer-link" href="/seguimiento/">Mi seguimiento</a></li>
+      </ul>
+    </nav>
+    <nav class="footer-nav" aria-label="Datos">
+      <h2>Datos</h2>
+      <ul>
+        <li><a class="footer-link" href="/fuentes/">Fuentes y cobertura</a></li>
+        <li><a class="footer-link" href="/metodologia/">Cómo trabaja InfoCs</a></li>
+        <li><a class="footer-link" href="/catalogo/indicadores.json">Catálogo de indicadores (JSON)</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="shell footer-legal">
+    <p>InfoCs recopila, estructura y relaciona datos objetivos, y enlaza siempre a la fuente original. No publica valoraciones políticas ni rankings de calidad municipal.</p>
   </div>
 </footer>

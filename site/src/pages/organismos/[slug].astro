@@ -22,7 +22,7 @@ const withHistory = new Set(historyIds);
 const records = [...group.records].sort(byPrimaryDateDesc);
 ---
 
-<BaseLayout title={`${group.name} · Organismos`} description={`Convocatorias de subvenciones de ${group.name} según BDNS, publicadas en InfoCs.`} currentPage="organisms">
+<BaseLayout editorial title={`${group.name} · Organismos`} description={`Convocatorias de subvenciones de ${group.name} según BDNS, publicadas en InfoCs.`} currentPage="organisms">
   <article class="list-page">
     <nav class="breadcrumbs" aria-label="Ruta de navegación">
       <a href="/organismos/">Organismos</a><span aria-hidden="true">/</span><span aria-current="page">{group.name}</span>

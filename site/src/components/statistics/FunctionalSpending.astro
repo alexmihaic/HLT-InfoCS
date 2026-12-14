@@ -28,14 +28,12 @@ function areaLabel(label: string) {
   return label[0] + label.slice(1).toLocaleLowerCase('es');
 }
 ---
-<section class="functional group" id="observatorio-gasto-funcional" aria-labelledby="gasto-funcional-titulo" data-functional-spending>
-  <div class="functional-header">
-    <div>
-      <h4 id="gasto-funcional-titulo">¿En qué gasta el dinero mi ayuntamiento?</h4>
-      <p>Gasto liquidado por finalidad en el presupuesto del ayuntamiento. Abre un área para ver sus políticas y grupos de programas.</p>
-    </div>
+<section class="functional obs-subcat" id="observatorio-gasto-funcional" aria-labelledby="gasto-funcional-titulo" data-functional-spending>
+  <header class="obs-cat-head">
+    <h4 id="gasto-funcional-titulo">¿En qué gasta el dinero mi ayuntamiento?</h4>
     {current && <StatisticsLinks links={downloads} label="Descargas de gasto por finalidad" />}
-  </div>
+  </header>
+  <p class="obs-note">Gasto liquidado por finalidad en el presupuesto del ayuntamiento. Abre un área para ver sus políticas y grupos de programas.</p>
   {current ? <>
     <div class="functional-picker" data-functional-picker hidden>
       <label for="gasto-funcional-ejercicio">Ejercicio</label>
@@ -48,7 +46,7 @@ function areaLabel(label: string) {
     {exercises.map(exercise => {
       const areas = exercise.functions.filter(item => item.code.length === 1).sort(byAmount);
       const firstTotal = exercise.totalCents;
-      return <section class="functional-panel surface-panel" data-functional-year={exercise.year} aria-label={'Gasto por finalidad en ' + exercise.year}>
+      return <section class="functional-panel" data-functional-year={exercise.year} aria-label={'Gasto por finalidad en ' + exercise.year}>
         <div class="functional-year">
           <h5>{exercise.year}</h5>
           {firstTotal !== null && <p><span>Gasto total liquidado</span> <strong>{euros(firstTotal)}</strong></p>}
@@ -98,8 +96,8 @@ function areaLabel(label: string) {
         </> : <p class="functional-gap">CONPREL no publica un desglose funcional de este ayuntamiento para {exercise.year}.</p>}
       </section>;
     })}
-    <details class="functional-history surface-panel">
-      <summary>Evolución por áreas · {changes[0].year}–{changes.at(-1)?.year}</summary>
+    <details class="functional-history obs-details">
+      <summary><span>Evolución por áreas · {changes[0].year}–{changes.at(-1)?.year}</span></summary>
       <p>Importes en euros de cada ejercicio. «—» indica que el archivo no recoge un importe para esa área.</p>
       <div class="functional-table" role="region" aria-label="Importes por ejercicio" tabindex="0"><table>
         <caption class="visually-hidden">Importes liquidados por área y ejercicio</caption>
@@ -138,43 +136,42 @@ function areaLabel(label: string) {
   }
 </script>
 <style>
-  .functional { scroll-margin-block-start: 5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; margin-block-start: 2rem; }
-  .functional-header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .7rem 1rem; }
-  .functional h4 { font-size: clamp(1.35rem, 3vw, 2rem); margin: 0 0 .4rem; }
+  .functional { display: grid; gap: var(--space-4); }
   .functional p { margin: 0; color: var(--text-secondary); }
-  .functional-picker { display: flex; align-items: center; gap: .65rem; }
+  .functional-picker { display: flex; align-items: center; gap: var(--space-3); }
   .functional-picker[hidden], .functional-panel[hidden] { display: none; }
-  .functional-picker select { color: var(--text-primary); background: var(--surface-default); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: .5rem; font: inherit; }
-  .functional-panel, .functional-history { padding: clamp(.8rem, 2.5vw, 1.4rem); min-width: 0; }
-  .functional-year { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .4rem .8rem; }
-  .functional-year h5 { font: 650 1.15rem var(--font-mono); margin: 0; }
-  .functional-year p { display: flex; flex-wrap: wrap; gap: .1rem .5rem; }
+  .functional-picker label { color: var(--text-tertiary); font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+  .functional-picker select { min-height: var(--control-md); padding: 0 var(--space-2); color: var(--text-primary); background: var(--surface-default); border: var(--border-1) solid var(--border-strong); border-radius: var(--radius-sm); font: inherit; }
+  .functional-panel { min-width: 0; }
+  .functional-year { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-4); padding-bottom: var(--space-2); border-bottom: var(--border-1) solid var(--border-strong); }
+  .functional-year h5 { margin: 0; font: var(--font-weight-medium) var(--text-md) var(--font-mono); }
+  .functional-year p { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--text-sm); }
   .functional-value, .functional-year strong, td { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .functional-year strong, .functional-value { color: var(--text-primary); }
-  .functional-areas { margin-block: .9rem; }
-  .functional-area { border-top: 1px solid var(--border-default); }
-  .functional-area:last-child { border-bottom: 1px solid var(--border-default); }
-  .functional-area summary { cursor: pointer; display: grid; grid-template-columns: minmax(0,1fr) max-content max-content; column-gap: .7rem; row-gap: .45rem; align-items: baseline; padding-block: .75rem; }
-  .functional-name { font-weight: 650; }
-  .functional-name::before { content: '▸'; display: inline-block; color: var(--color-accent-hover); margin-inline-end: .45rem; }
-  .functional-area[open] .functional-name::before { content: '▾'; }
-  .functional-share { font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--text-secondary); text-align: end; }
-  .functional-bar { grid-column: 1 / -1; height: .42rem; overflow: hidden; border-radius: 1rem; background: var(--surface-raised); }
-  .functional-bar span { display: block; width: var(--bar); height: 100%; background: var(--color-accent); border-radius: inherit; }
-  .functional-history summary { cursor: pointer; color: var(--color-accent-hover); font-weight: 650; }
+  .functional-areas { margin-block: var(--space-2); }
+  .functional-area { border-bottom: var(--border-1) solid var(--divider); }
+  .functional-area summary { cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; column-gap: var(--space-4); row-gap: var(--space-2); align-items: baseline; padding-block: var(--space-3); list-style: none; }
+  .functional-area summary::-webkit-details-marker { display: none; }
+  .functional-name { font-weight: var(--font-weight-semibold); }
+  .functional-name::before { content: '+'; display: inline-block; width: 1ch; margin-inline-end: var(--space-2); color: var(--color-accent-hover); font-family: var(--font-mono); font-weight: var(--font-weight-regular); }
+  .functional-area[open] .functional-name::before { content: '−'; }
+  .functional-share { color: var(--text-secondary); font-size: var(--text-sm); font-variant-numeric: tabular-nums; text-align: end; }
+  .functional-bar { grid-column: 1 / -1; height: 0.3rem; background: var(--surface-emphasis); }
+  .functional-bar span { display: block; width: var(--bar); height: 100%; background: var(--color-accent); }
+  .functional-history > summary { display: block; }
   .functional-table { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); margin-block: .35rem .7rem; }
-  caption { text-align: start; color: var(--text-secondary); padding-block: .45rem; }
-  th, td { text-align: start; vertical-align: top; padding: .45rem .25rem; border-bottom: 1px solid var(--border-default); }
+  table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); margin-block: var(--space-2) var(--space-4); }
+  caption { text-align: start; color: var(--text-secondary); padding-block: var(--space-2); }
+  th, td { text-align: start; vertical-align: top; padding: var(--space-2) var(--space-1); border-bottom: var(--border-1) solid var(--divider); }
   th:nth-child(n+2), td { text-align: end; }
-  tbody th { font-weight: 500; overflow-wrap: anywhere; }
-  .functional-program th { padding-inline-start: .65rem; color: var(--text-secondary); }
-  small { font-family: var(--font-mono); color: var(--text-secondary); }
+  tbody th { font-weight: var(--font-weight-regular); overflow-wrap: anywhere; }
+  .functional-program th { padding-inline-start: var(--space-4); color: var(--text-secondary); }
+  small { color: var(--text-tertiary); font-family: var(--font-mono); }
   .functional-history table { min-width: 24rem; }
   .functional-source, .functional-gap { font-size: var(--text-sm); }
   @media (max-width: 35rem) {
-    .functional-area summary { grid-template-columns: minmax(0,1fr) max-content; }
+    .functional-area summary { grid-template-columns: minmax(0, 1fr) max-content; }
     .functional-name { grid-column: 1 / -1; }
-    .functional-history table { font-size: .75rem; }
+    .functional-history table { font-size: var(--text-xs); }
   }
 </style>

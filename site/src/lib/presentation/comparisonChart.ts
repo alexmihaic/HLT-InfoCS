@@ -18,6 +18,13 @@ function shape<K extends keyof SVGElementTagNameMap>(
   return item;
 }
 
+/** Muestra del trazo de un municipio: el mismo color y el mismo patrón de línea que el gráfico. */
+export function lineSample(): SVGSVGElement {
+  const svg = shape('svg', { viewBox: '0 0 26 10', class: 'comparison-sample', 'aria-hidden': 'true' });
+  svg.append(shape('line', { x1: 1, y1: 5, x2: 25, y2: 5 }));
+  return svg;
+}
+
 const axisNumber = new Intl.NumberFormat('es-ES', { notation: 'compact', maximumFractionDigits: 1 });
 
 export function drawComparisonHistory(

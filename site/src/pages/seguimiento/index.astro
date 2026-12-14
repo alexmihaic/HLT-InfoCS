@@ -7,7 +7,7 @@ import { FOLLOW_PAGE, INCORPORATIONS_FEED, UPDATES_FEED } from '../../lib/presen
 const catalog = JSON.stringify(buildFollowCatalog(await loadPortalData())).replace(/</g, '\\u003c');
 ---
 
-<BaseLayout title="Mi seguimiento" currentPage="following" canonicalPath={FOLLOW_PAGE}
+<BaseLayout editorial title="Mi seguimiento" currentPage="following" canonicalPath={FOLLOW_PAGE}
   description="Publicaciones y municipios que sigues en tu navegador."
   feeds={[{ href: INCORPORATIONS_FEED, title: 'InfoCS · Incorporaciones' }, { href: UPDATES_FEED, title: 'InfoCS · Cambios observados' }]}>
   <article class="following-page" data-follow-page>

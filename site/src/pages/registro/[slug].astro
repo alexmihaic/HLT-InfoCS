@@ -63,7 +63,7 @@ const searchDocument = buildSearchDocument({
 });
 ---
 
-<BaseLayout title={record.title} description={`Ficha pública de ${categoryLabel(record.category)} en InfoCs.`} feeds={[{ href: feed, title: record.title } ]}>
+<BaseLayout editorial title={record.title} description={`Ficha pública de ${categoryLabel(record.category)} en InfoCs.`} feeds={[{ href: feed, title: record.title } ]}>
   <article class="detail-page">
     <div class="visually-hidden" data-pagefind-ignore aria-hidden="true">
       <span data-pagefind-meta="kind">record</span>

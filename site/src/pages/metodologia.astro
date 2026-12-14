@@ -3,21 +3,22 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import MethodologySection from '../components/MethodologySection.astro';
 
 ---
-<BaseLayout title="Metodología" description="Cómo recopila, organiza y presenta InfoCs información de fuentes oficiales." currentPage="methodology">
+<BaseLayout editorial title="Metodología" description="Cómo recopila, organiza y presenta InfoCs información de fuentes oficiales." currentPage="methodology">
   <article class="methodology-page content-shell">
     <header class="page-intro" aria-labelledby="page-title">
       <p class="eyebrow">Método y límites</p>
       <h1 id="page-title">Metodología</h1>
-      <p class="lede">Qué recoge InfoCs, cómo presenta la procedencia y qué límites mantiene.</p>
+      <p class="lede">Cómo se seleccionan las publicaciones y cómo se presentan las estadísticas municipales y su procedencia.</p>
     </header>
 
     <MethodologySection id="what-is-infocs" title="Qué es InfoCs">
-      <p>InfoCs organiza publicaciones de fuentes oficiales para facilitar su consulta y su relación con Castelló de la Plana y la provincia de Castellón. Conserva el enlace al origen y separa los datos publicados por la fuente de la organización añadida por InfoCs.</p>
+      <p>InfoCs es un observatorio ciudadano de la provincia de Castellón. Reúne indicadores estadísticos municipales y organiza publicaciones administrativas con criterios territoriales documentados. Permite consultar las fichas municipales, buscar cifras y publicaciones, explorar el Atlas y comparar municipios.</p>
     </MethodologySection>
 
     <MethodologySection id="official-sources" title="Fuentes oficiales">
-      <p>El portal integra el Boletín Oficial del Estado (BOE) y la Base de Datos Nacional de Subvenciones (BDNS). El BOP de Castellón se describe en <a href="/fuentes/bop-castellon/">su ficha de fuente</a>, pero sus registros no se publican mientras su reutilización no esté aclarada.</p>
-      <p>Consulta el <a href="/fuentes/">directorio de fuentes</a> para conocer organismos responsables, acceso y disponibilidad editorial.</p>
+      <p>Para la actividad pública, el portal integra el Boletín Oficial del Estado (BOE) y la Base de Datos Nacional de Subvenciones (BDNS). El BOP de Castellón se describe en <a href="/fuentes/bop-castellon/">su ficha de fuente</a>, pero sus registros no se publican mientras su reutilización no esté aclarada.</p>
+      <p>Consulta <a href="/fuentes/">Fuentes y cobertura</a> para conocer el alcance y la disponibilidad de las publicaciones.</p>
+      <p>El <a href="/catalogo/indicadores.json">catálogo de indicadores (JSON)</a> identifica las fuentes, las series y sus distribuciones. En los <a href="/municipios/">observatorios municipales</a>, cada indicador muestra su periodo y estado. Al desplegarlo se puede consultar la procedencia, la metodología y las descargas disponibles.</p>
     </MethodologySection>
 
     <MethodologySection id="inclusion" title="Cómo se incluyen registros">
@@ -29,12 +30,13 @@ import MethodologySection from '../components/MethodologySection.astro';
 
     <MethodologySection id="official-vs-processed" title="Dato oficial y procesado por InfoCs">
       <p>El título y los demás datos de origen se presentan como información de la fuente. InfoCs añade organización —por ejemplo, etiquetas de categoría o ámbito territorial— mediante reglas explícitas. La ficha conserva ambas capas diferenciadas y enlaza a la publicación oficial para consultar el contenido íntegro.</p>
+      <p>En las series estadísticas se distinguen los valores de la fuente, los valores asignados o calculados y los estados de disponibilidad. La cobertura, los periodos y la comparabilidad dependen del indicador y de su fuente.</p>
     </MethodologySection>
 
     <MethodologySection id="dates" title="Fechas">
       <p>Cuando existe una fecha oficial de publicación, se muestra como «Publicado». Si no existe, la fecha visible se identifica como «Detectado por InfoCs». La hora de un evento de InfoCs representa una observación del sistema, no la fecha en que la administración publicó el contenido.</p>
       <p>En BDNS, «Recibida en BDNS» es la fecha oficial en que la base de datos registró la convocatoria; no es una fecha de publicación. El plazo se muestra tal como lo indica la fuente: InfoCs no calcula si una convocatoria está abierta o cerrada.</p>
-      <p>La portada indica la última ejecución satisfactoria registrada de cada fuente y la fecha en que se generó el portal. Son marcas del funcionamiento de InfoCs, no fechas oficiales ni una garantía de actualización en tiempo real.</p>
+      <p>La portada indica cuándo se generó el portal. Las páginas de fuentes muestran las comprobaciones registradas. En estadística, el periodo de referencia de cada valor se distingue de la fecha en que InfoCs consultó o conservó el original.</p>
     </MethodologySection>
 
     <MethodologySection id="changes" title="Cambios">

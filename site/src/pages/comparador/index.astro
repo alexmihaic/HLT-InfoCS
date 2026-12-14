@@ -10,20 +10,21 @@ const categories = [...new Set(comparisonIndicators.map(item => item.category))]
 ---
 
 <BaseLayout title="Comparador municipal" description="Compara los datos publicados de hasta cuatro municipios de Castellón."
-  canonicalPath="/comparador/">
+  canonicalPath="/comparador/" currentPage="comparator">
   <div class="comparison" data-comparison>
     <nav class="breadcrumbs" aria-label="Ruta de navegación">
       <a href="/atlas/">Atlas municipal</a><span aria-hidden="true">/</span><span aria-current="page">Comparador</span>
     </nav>
     <header class="comparison-heading">
-      <p class="eyebrow">Observatorio territorial</p>
-      <h1>Comparador <span>municipal</span></h1>
+      <p class="eyebrow">Explorar · Observatorio territorial</p>
+      <h1>Comparador municipal</h1>
       <p class="lede">Pon en contexto las cifras de Castellón. Elige entre dos y cuatro municipios y explora sus datos del mismo periodo y su evolución.</p>
     </header>
 
     <noscript><p>El comparador necesita JavaScript. Puedes consultar las cifras publicadas en las <a href="/municipios/">fichas municipales</a>.</p></noscript>
     <div data-interface hidden>
       <section class="comparison-controls" aria-labelledby="comparison-selection">
+       <div class="comparison-towns">
         <h2 id="comparison-selection">Municipios</h2>
         <form data-search class="comparison-search">
           <label for="comparison-town">Buscar por nombre o código INE</label>
@@ -35,7 +36,8 @@ const categories = [...new Set(comparisonIndicators.map(item => item.category))]
           <p data-message role="status" class="comparison-help"></p>
         </form>
         <ul class="comparison-selection" data-towns aria-label="Municipios seleccionados"></ul>
-        <div class="comparison-filters">
+       </div>
+       <div class="comparison-filters">
           <label>Categoría
             <select data-category>
               {categories.map(category => <option>{category}</option>)}

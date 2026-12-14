@@ -29,6 +29,21 @@ const askBrowser = async (q, context) => {
   return answer(browser.statistics, it);
 };
 
+test('la cifra protagonista se separa de la unidad y del periodo', () => {
+  const value = ask('Paro registrado en Vila-real');
+  assert.match(value.figure.text, /^[\d.]+$/);
+  assert.deepEqual([value.figure.unit, value.figure.exact, value.figure.period], ['personas', true, 'noviembre de 2026']);
+  const suppressed = ask('Paro de Castell de Cabres en noviembre de 2026');
+  assert.deepEqual([suppressed.figure.exact, suppressed.figure.unit], [false, null]);
+  const change = ask('Población de Benicarló desde 2015');
+  assert.deepEqual([change.figure.text, change.figure.unit, change.percent], ['+3.504', 'personas', '+13,27 %']);
+  const compare = ask('Comparar renta de Onda y Nules');
+  assert.deepEqual(compare.entries.map(entry => [entry.label, entry.exact]), [['Onda', true], ['Nules', true]]);
+  assert.ok(compare.entries.every(entry => entry.share !== null && entry.share > 0 && entry.share <= 1));
+  assert.equal(compare.figure.text, '+416');
+  assert.equal(compare.links[0].label, 'Ficha municipal (Onda)');
+});
+
 const reference = [
   ['¿Cuántos habitantes tiene Morella?', a => { assert.equal(a.kind, 'value'); assert.match(a.headline, /^2\.501 personas$/); assert.equal(a.availability.state, 'directo'); }],
   ['Paro en Vila-real', a => { assert.equal(a.kind, 'value'); assert.match(a.headline, /^[\d.]+ personas$/); assert.equal(a.interpreted.indicator, 'Paro registrado'); }],

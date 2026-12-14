@@ -3,89 +3,268 @@ import '../styles/home.css';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import RecordList from '../components/RecordList.astro';
 import MunicipalitySelector from '../components/MunicipalitySelector.astro';
-import CoveragePanel from '../components/CoveragePanel.astro';
+import SourceChecks from '../components/SourceChecks.astro';
 import { loadPortalData } from '../lib/data';
 import { loadPortalStatus } from '../lib/data/status';
-import { byPrimaryDateDesc, primaryDate } from '../lib/presentation/recordView';
+import { byPrimaryDateDesc } from '../lib/presentation/recordView';
 import { sourceCoverage, NOT_COVERED } from '../lib/presentation/coverage';
 import { formatPortalDateTime } from '../lib/presentation/dates';
+import { catalogFamilies, catalogIndicators } from '../lib/catalog';
+import { categorySummaries, catalogOrganizations } from '../lib/presentation/home';
+import { atlasDataset, atlasIndicators, defaultIndicator } from '../lib/data/atlas';
+import { atlasBands, atlasClass } from '../lib/presentation/atlas';
+import { latestObservation } from '../lib/data/observatorio';
+import { municipalities, municipalityByCode } from '../lib/data/municipalities';
+import { municipalityPath } from '../lib/presentation/municipalityIdentity';
+import geography from '../data/atlas-municipal.json';
 
 const data = await loadPortalData();
 const status = await loadPortalStatus(data.sources.map(source => source.sourceId));
 const coverage = sourceCoverage(data.sources, status);
-const recent = [...data.records].sort(byPrimaryDateDesc).slice(0, 10);
+const recent = [...data.records].sort(byPrimaryDateDesc).slice(0, 6);
 const historyIds = new Set(data.eventsByRecordId.keys());
-const actions = [
-  { href: '/registros/', title: 'Ver actividad pública', note: 'Lee las publicaciones por fecha.' },
-  { href: '/organismos/', title: 'Explorar por administración', note: 'Consulta convocatorias según BDNS.', id: 'organisms-title' },
-  { href: '/cambios/', title: 'Ver cambios observados', note: 'Consulta qué ha cambiado y cuándo.' },
-];
 
-const windowDays = 30;
-const end = Date.parse(status.builtAt);
-const start = end - windowDays * 86_400_000;
-const totals = new Map<string, number>();
-for (const record of data.records) {
-  const date = primaryDate(record);
-  const day = Date.parse(date.value.slice(0, 10));
-  if (day >= start && day <= end) totals.set(date.label, (totals.get(date.label) ?? 0) + 1);
-}
+const categories = categorySummaries(catalogIndicators);
+const organizations = catalogOrganizations(catalogIndicators);
+const atlasData = atlasDataset(defaultIndicator);
+const bands = atlasBands(atlasData.limits, atlasData.digits);
+
+// Ejemplo real del Comparador: población del último padrón de tres municipios.
+const exampleTowns = ['12040', '12135', '12084'].map(code => {
+  const row = latestObservation(code, 'poblacion');
+  return { code, name: municipalityByCode.get(code)!.name.split('/')[0], period: row[0], value: row[1] };
+});
+const exampleMax = Math.max(1, ...exampleTowns.map(town => town.value ?? 0));
+const number = new Intl.NumberFormat('es-ES', { useGrouping: 'always' });
+
+const examples = [
+  '¿Cuántos habitantes tiene Morella?',
+  'Paro registrado en Vila-real',
+  'Comparar renta de Onda y Nules',
+];
+const query = (q: string) => '/buscar/?' + new URLSearchParams({ q });
+const shapes: Record<string, { d: string; center: number[] }> = geography.features;
+// Colocación editorial en el margen libre del SVG. Los anclajes proceden del Atlas.
+const landmarks = [
+  { code: '12080', x: 175, y: 120, side: 'end' },
+  { code: '12138', x: 738, y: 76, side: 'end' },
+  { code: '12040', x: 494, y: 540, side: 'start' },
+].map(point => ({
+  ...point, center: shapes[point.code].center,
+  name: municipalityByCode.get(point.code)!.name.split('/')[0],
+}));
+const period = atlasData.periods.at(-1)!;
+const territories = municipalities.map(({ code, name }) => {
+  const cell = atlasData.rows[code].at(-1)!;
+  const value = cell[0] === null ? cell[1] : number.format(cell[0]) + ' habitantes';
+  return { code, name, value, band: atlasClass(cell, atlasData.limits) };
+});
 ---
 
-<BaseLayout title="Actividad pública en la provincia de Castellón" description="Consulta publicaciones de BOE y BDNS seleccionadas por InfoCs para la provincia de Castellón, sus cambios y sus fuentes." currentPage="home">
-  <section class="civic-intro" aria-labelledby="page-title">
-    <div class="civic-heading">
-      <p class="civic-location">Provincia de Castellón</p>
-      <h1 id="page-title">¿Qué han publicado las administraciones?</h1>
-      <p class="lede">Consulta una selección de publicaciones oficiales y comprueba su origen.</p>
-      <form action="/buscar/" method="get" role="search" class="civic-search">
-        <label for="home-search">Buscar en InfoCs</label>
-        <div class="civic-search-field">
-          <input id="home-search" name="q" type="search" placeholder="Municipio, organismo, título o código" />
-          <button type="submit">Buscar</button>
-        </div>
+<BaseLayout title="Observatorio ciudadano de la provincia de Castellón" description="Pregunta por las cifras de los 135 municipios de Castellón, comprueba su fuente oficial y explora el Atlas, el Comparador y la actividad pública." currentPage="home">
+  <section class="hero" aria-labelledby="page-title">
+    <div class="hero-main">
+      <p class="eyebrow">Observatorio ciudadano</p>
+      <h1 id="page-title">Castellón <span>en cifras.</span></h1>
+      <p class="lede">Consulta {catalogIndicators.length} indicadores oficiales de los {municipalities.length} municipios de la provincia y las publicaciones del BOE y la BDNS.</p>
+      <form class="hero-search" action="/buscar/" method="get" role="search">
+        <label class="visually-hidden" for="home-search">Pregunta por una cifra o busca una publicación</label>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <input id="home-search" name="q" type="search" autocomplete="off" placeholder="¿Qué quieres saber?" />
+        <button type="submit">Buscar</button>
       </form>
+      <div class="hero-examples">
+        <p>Prueba con</p>
+        <ul>{examples.map(example => <li><a href={query(example)}>{example}<span aria-hidden="true">↗</span></a></li>)}</ul>
+      </div>
+      <nav class="hero-links" aria-label="Explorar el territorio">
+        <a href="/atlas/">Atlas</a>
+        <a href="/comparador/">Comparador</a>
+        <a href="/municipios/">Observatorios municipales</a>
+      </nav>
     </div>
-    <section class="civic-municipality" aria-labelledby="explore-municipalities">
-      <h2 id="explore-municipalities">Explora tu municipio</h2>
-      <MunicipalitySelector id="home-municipality" />
-      <a class="text-link" href="/municipios/">Ver directorio de municipios <span aria-hidden="true">→</span></a>
-    </section>
-    <div class="civic-coverage-summary">
-      <p><strong>{data.records.length} {data.records.length === 1 ? 'publicación' : 'publicaciones'}</strong>
-        {coverage.some(source => source.published) && <span> · {coverage.filter(source => source.published).map(source => source.name).join(' y ')}</span>}
-      </p>
-      <a href="/fuentes/">Ver cobertura <span aria-hidden="true">→</span></a>
-    </div>
-    <nav class="civic-actions" aria-labelledby="doors-title">
-      <h2 id="doors-title">Qué puedes consultar</h2>
-      <ul>
-        {actions.map(action => <li><a href={action.href} id={action.id}>
-          <strong>{action.title}</strong>
-          <span>{action.note}</span>
-          <span class="civic-arrow" aria-hidden="true">→</span>
-        </a></li>)}
-      </ul>
-    </nav>
+
+    <aside class="hero-town" aria-label="Tu municipio">
+      <figure class="town-map" data-town-map>
+        <header>
+          <a href={`/atlas/?indicador=${defaultIndicator}`}>Población · {period} <span aria-hidden="true">↗</span></a>
+          <details class="town-scale">
+            <summary>
+              <span>Escala</span>
+              <span class="ramp" aria-hidden="true">{bands.map(band => <span data-swatch={band.key}></span>)}</span>
+            </summary>
+            <ol class="town-intervals" aria-label="Intervalos de población en habitantes">
+              {bands.map(band => <li><span data-swatch={band.key} aria-hidden="true"></span>{band.label} habitantes</li>)}
+            </ol>
+          </details>
+        </header>
+        <svg viewBox={`0 0 ${geography.width} ${geography.height}`} aria-hidden="true" focusable="false">
+          {territories.map(({ code, name, value, band }) => (
+            <a href={municipalityPath(code)} tabindex="-1" data-code={code} data-name={name} data-value={value}>
+              <path class={band} d={shapes[code].d} />
+            </a>
+          ))}
+          <g class="town-landmarks">
+            {landmarks.map(({ name, center, x, y, side }) => (
+              <g>
+                <line x1={center[0]} y1={center[1]} x2={x} y2={y + 10} />
+                <circle cx={center[0]} cy={center[1]} r="6" />
+                <text x={x} y={y} text-anchor={side}>{name}</text>
+              </g>
+            ))}
+          </g>
+        </svg>
+        <figcaption>
+          <span data-town-name role="status">Elige un municipio en el mapa</span>
+          <small>INE · <a href={geography.source}>BDLJE</a> <a href={geography.license}>CC BY 4.0</a> ign.es · adaptado</small>
+        </figcaption>
+      </figure>
+      <MunicipalitySelector id="home-municipality" label="Abrir observatorio municipal" />
+    </aside>
   </section>
 
-  <div class="civic-body">
-    <section class="civic-stream" aria-labelledby="records-title">
-      <header><h2 id="records-title">Últimas publicaciones</h2><a class="text-link" href="/registros/">Ver toda la actividad →</a></header>
-      <p class="civic-date-note">Cada fila indica si la fecha es de publicación, recepción en BDNS o primera detección por InfoCs.</p>
+  <section class="coverage-strip" aria-label="Cobertura de InfoCs">
+    <dl>
+      <div><dt>Municipios</dt><dd>{municipalities.length}</dd></div>
+      <div><dt>Indicadores estadísticos</dt><dd>{catalogIndicators.length}</dd></div>
+      <div><dt>Organismos oficiales</dt><dd>{organizations.length}</dd></div>
+      <div><dt>Publicaciones</dt><dd>{data.records.length}</dd></div>
+    </dl>
+    <p>Portal generado el <time datetime={status.builtAt}>{formatPortalDateTime(status.builtAt)}</time> · <a href="/fuentes/">Fuentes y cobertura</a></p>
+  </section>
+
+  <section class="rule-section tools" aria-labelledby="tools-title">
+    <header class="rule-head">
+      <div>
+        <p class="eyebrow">Herramientas</p>
+        <h2 id="tools-title">Explorar el territorio</h2>
+      </div>
+      <p class="rule-head-aside"><a class="text-link" href="/municipios/">Ver las fichas de los {municipalities.length} municipios <span aria-hidden="true">→</span></a></p>
+    </header>
+    <div class="tool-grid">
+      <article class="tool">
+        <p class="tool-index">01</p>
+        <h3><a href={`/atlas/?indicador=${defaultIndicator}`}>Atlas municipal</a></h3>
+        <p>El mapa de la provincia, indicador a indicador. Cada municipio muestra su valor, su estado de disponibilidad y su periodo.</p>
+        <div class="tool-visual" aria-hidden="true">
+          <ol class="ramp">{bands.map(band => <li data-swatch={band.key}></li>)}</ol>
+          <p>{atlasIndicators.length} indicadores en el mapa · {bands.length} intervalos por indicador</p>
+        </div>
+        <a class="tool-action" href={`/atlas/?indicador=${defaultIndicator}`}>Abrir el Atlas <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="tool">
+        <p class="tool-index">02</p>
+        <h3><a href={`/comparador/?municipios=${exampleTowns.map(town => town.code).join(',')}`}>Comparador</a></h3>
+        <p>De dos a cuatro municipios en el mismo periodo, con su evolución histórica y la tabla de valores.</p>
+        <div class="tool-visual" aria-hidden="true">
+          <ul class="mini-bars">
+            {exampleTowns.map(town => (
+              <li><span>{town.name}</span><span class="mini-track"><span style={`--share:${100 * (town.value ?? 0) / exampleMax}%`}></span></span><strong>{town.value === null ? 'Sin dato' : number.format(town.value)}</strong></li>
+            ))}
+          </ul>
+          <p>Población municipal, {exampleTowns[0].period} · INE · Padrón municipal</p>
+        </div>
+        <a class="tool-action" href={`/comparador/?municipios=${exampleTowns.map(town => town.code).join(',')}`}>Abrir el Comparador <span aria-hidden="true">→</span></a>
+      </article>
+    </div>
+  </section>
+
+  <section class="rule-section" aria-labelledby="categories-title">
+    <header class="rule-head">
+      <div>
+        <p class="eyebrow">Qué puedes consultar</p>
+        <h2 id="categories-title">Categorías de información</h2>
+      </div>
+      <p class="rule-head-aside"><a class="text-link" href="/catalogo/indicadores.json">Catálogo completo de indicadores (JSON)</a></p>
+    </header>
+    <ul class="category-list">
+      {categories.map(category => (
+        <li>
+          <h3>{category.category}</h3>
+          <p class="category-facts">
+            <span>{category.indicators} {category.indicators === 1 ? 'indicador' : 'indicadores'}</span>
+            <span>{category.organizations.join(', ')}</span>
+            {category.latestPeriodLabel && <span>Último periodo: {category.latestPeriodLabel}</span>}
+          </p>
+          <p class="category-examples">{category.examples.map(example => example.name).join(' · ')}</p>
+          {category.atlasId && <a class="text-link" href={`/atlas/?indicador=${category.atlasId}`}>Ver en el Atlas <span aria-hidden="true">→</span></a>}
+        </li>
+      ))}
+      <li>
+        <h3>Actividad administrativa</h3>
+        <p class="category-facts">
+          <span>{data.records.length} publicaciones</span>
+          <span>{coverage.filter(source => source.published).map(source => source.name).join(', ')}</span>
+        </p>
+        <p class="category-examples">Convocatorias de subvenciones y disposiciones oficiales con vínculo con la provincia</p>
+        <a class="text-link" href="/registros/">Ver publicaciones <span aria-hidden="true">→</span></a>
+      </li>
+    </ul>
+  </section>
+
+  <section class="rule-section home-activity" aria-labelledby="activity-title">
+    <div class="home-stream">
+      <header class="rule-head">
+        <div>
+          <p class="eyebrow">Actividad pública</p>
+          <h2 id="activity-title">Últimas publicaciones</h2>
+        </div>
+        <p class="rule-head-aside"><a class="text-link" href="/registros/">Ver toda la actividad <span aria-hidden="true">→</span></a></p>
+      </header>
+      <p class="count-note">Cada fila indica si la fecha es de publicación, recepción en BDNS o primera detección por InfoCs.</p>
       <RecordList records={recent} sources={data.sources} historyIds={historyIds} emptyMessage="Todavía no hay publicaciones disponibles en la cobertura de InfoCs. Consulta las fuentes oficiales." />
-      {totals.size > 0 && <details class="civic-details"><summary>Recuento de los últimos {windowDays} días</summary>
-        <p>Publicaciones del portal cuya fecha mostrada cae en los {windowDays} días anteriores a la generación de esta página, agrupadas por el significado de esa fecha.</p>
-        <dl>{[...totals].map(([label, count]) => <div><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
-      </details>}
-    </section>
-    <aside class="civic-coverage" aria-labelledby="scope-title">
-      <h2 id="scope-title"><a href="/fuentes/">Fuentes y cobertura →</a></h2>
-      <CoveragePanel coverage={coverage} totalRecords={data.records.length} />
-      <details class="civic-details"><summary>Qué no cubre todavía InfoCs</summary>
+    </div>
+
+    <aside class="home-sources" aria-labelledby="sources-title">
+      <h3 id="sources-title">De dónde vienen los datos</h3>
+      <ul class="source-mini-list">
+        {coverage.map(source => (
+          <li>
+            <a href={source.detailPath ?? '/fuentes/'}>{source.name}</a>
+            <span>{source.recordCountLabel}</span>
+            <SourceChecks source={source} compact />
+          </li>
+        ))}
+        {catalogFamilies.map(family => (
+          <li>
+            <a href="/fuentes/">{family.label}</a>
+            <span>{family.consultedAt ? `Consultada el ${family.consultedAt}` : 'Fecha de consulta no acreditada'}</span>
+          </li>
+        ))}
+      </ul>
+      <p class="fact-note">Las ejecuciones indican cuándo InfoCs consultó cada fuente. InfoCs no valora ni interpreta: publica el dato, su estado, su periodo y el enlace a la fuente original.</p>
+      <details class="home-not-covered">
+        <summary>Qué no cubre todavía InfoCs</summary>
         <dl>{NOT_COVERED.map(item => <div><dt>{item.title}</dt><dd>{item.detail}</dd></div>)}</dl>
       </details>
-      <p class="fact-note">Portal generado el <time datetime={status.builtAt}>{formatPortalDateTime(status.builtAt)}</time>.</p>
+      <p class="home-sources-links"><a href="/fuentes/">Fuentes y cobertura</a><a href="/metodologia/">Cómo trabaja InfoCs</a></p>
     </aside>
-  </div>
+  </section>
+
+  <script>
+    const map = document.querySelector<HTMLElement>('[data-town-map]');
+    const label = map?.querySelector<HTMLElement>('[data-town-name]');
+    if (map && label) {
+      const initial = label.textContent;
+      const selector = document.querySelector<HTMLSelectElement>('#home-municipality');
+      const towns = Array.from(map.querySelectorAll<SVGAElement>('a[data-code]'));
+      let active: SVGAElement | undefined;
+      function showTown(town?: SVGAElement) {
+        if (town === active) return;
+        active?.classList.remove('selected');
+        active = town;
+        town?.classList.add('selected');
+        if (label) label.textContent = town ? town.dataset.name?.replaceAll('/', ' / ') + ' · ' + town.dataset.value : initial;
+      }
+      const restore = () => showTown(towns.find(town => town.dataset.code === selector?.value));
+      selector?.addEventListener('change', restore);
+      map.addEventListener('pointerover', event => {
+        const town = event.target instanceof Element && event.target.closest<SVGAElement>('a[data-code]');
+        if (town) showTown(town);
+        else restore();
+      });
+      map.addEventListener('pointerleave', restore);
+      restore();
+    }
+  </script>
 </BaseLayout>

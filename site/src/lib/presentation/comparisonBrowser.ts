@@ -3,7 +3,7 @@ import {
   chartValue, comparisonCsv, comparisonRows, comparisonParams, comparisonValue, firstFreeTone, maxTowns, selectionCodes, selectionTones, townSearchKey,
   type ComparisonIndicator, type ComparisonTown, type SelectedComparisonTown,
 } from './comparison';
-import { drawComparisonHistory, node } from './comparisonChart';
+import { drawComparisonHistory, lineSample, node } from './comparisonChart';
 import { statisticsPeriod } from './statistics';
 
 const root = document.querySelector<HTMLElement>('[data-comparison]')!;
@@ -52,7 +52,7 @@ function renderSelection() {
     remove.type = 'button';
     remove.dataset.remove = town.code;
     remove.setAttribute('aria-label', 'Quitar ' + town.name);
-    item.append(node('span', town.name), remove);
+    item.append(lineSample(), node('span', town.name.replaceAll('/', ' / ')), remove);
     return item;
   });
   field('towns').replaceChildren(...list);
@@ -67,9 +67,9 @@ function renderSelection() {
 function townCell(town: SelectedComparisonTown) {
   const item = tone(node('th', undefined, 'comparison-town'), town.tone);
   item.scope = 'row';
-  const link = node('a', town.name);
+  const link = node('a', town.name.replaceAll('/', ' / '));
   link.href = '/municipios/' + town.code + '/';
-  item.append(link);
+  item.append(lineSample(), link);
   return item;
 }
 
@@ -95,8 +95,9 @@ function drawCurrent(index: number, selected: SelectedComparisonTown[]) {
 
     const bar = tone(node('div', undefined, 'comparison-bar'), town.tone);
     const header = node('div', undefined, 'comparison-bar-head');
-    header.append(node('span', town.name, 'comparison-town'),
-      node('strong', value === null && !cell[2] ? cell[1] : readout));
+    const name = node('span', undefined, 'comparison-town');
+    name.append(lineSample(), node('span', town.name.replaceAll('/', ' / ')));
+    header.append(name, node('strong', value === null && !cell[2] ? cell[1] : readout));
     bar.append(header);
     if (value !== null) {
       const track = node('div', undefined, 'comparison-track');
@@ -151,7 +152,11 @@ function draw() {
   set('note', data.note ?? '');
   field('note').hidden = !data.note;
   field('assigned').hidden = !data.id.startsWith('renta-');
-  field('legend').replaceChildren(...selected.map(town => tone(node('li', town.name), town.tone)));
+  field('legend').replaceChildren(...selected.map(town => {
+    const item = tone(node('li'), town.tone);
+    item.append(lineSample(), node('span', town.name.replaceAll('/', ' / ')));
+    return item;
+  }));
   drawCurrent(data.periods.indexOf(activePeriod), selected);
   drawHistory();
   drawHistoricalTable();

@@ -1,3 +1,7 @@
+/* PRODUCT-01 · Paleta. Dos modos con la misma estructura de tokens.
+   Oscuro: «tinta» (azul noche profundo). Claro: «papel» (fondo cálido de publicación, texto en tinta azulada).
+   El azul corporativo es el único color de interacción y el color principal de los datos.
+   Los colores semánticos describen estados de disponibilidad, nunca subidas o bajadas de un indicador. */
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
@@ -33,46 +37,63 @@
   --color-calculated-soft: rgb(167 148 255 / 12%);
   --color-focus: #55a2ff;
   --color-overlay: rgb(0 0 0 / 58%);
-  --shadow-popover: 0 12px 30px rgb(0 0 0 / 28%);
-  --shadow-drawer: 0 20px 48px rgb(0 0 0 / 38%);
+  --shadow-popover: 0 14px 34px rgb(0 0 0 / 30%);
+  --shadow-drawer: 0 20px 48px rgb(0 0 0 / 40%);
+  /* Patrones de estado: el significado no depende solo del color. */
+  --pattern-ink: #c9b98f;
+  --pattern-base: #2a3d52;
+  /* Escala secuencial de un solo tono para mapas. En oscuro, más valor es más claro. */
+  --ramp-1: #17314f;
+  --ramp-2: #1f4d80;
+  --ramp-3: #286cb3;
+  --ramp-4: #3f8fe6;
+  --ramp-5: #86c2ff;
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --color-bg: #f5f8fb;
-  --color-bg-subtle: #eef3f7;
-  --color-surface-1: #fff;
-  --color-surface-2: #f2f6f9;
-  --color-surface-3: #e9f0f5;
-  --color-surface-hover: #e4edf4;
-  --color-border: #d5e0e8;
-  --color-border-strong: #bacad6;
-  --color-divider: #dee6ec;
-  --color-text-primary: #102033;
-  --color-text-secondary: #526579;
-  --color-text-tertiary: #566a7e;
-  --color-text-disabled: #98a7b5;
-  --color-accent: #1466cc;
-  --color-accent-hover: #105fc5;
-  --color-accent-active: #0a52af;
+  --color-bg: #f4f1ea;
+  --color-bg-subtle: #ebe7de;
+  --color-surface-1: #fbfaf6;
+  --color-surface-2: #efece4;
+  --color-surface-3: #e5e1d7;
+  --color-surface-hover: #e8e4da;
+  --color-border: #d6d1c4;
+  --color-border-strong: #a39d8e;
+  --color-divider: #e0dbcf;
+  --color-text-primary: #10202f;
+  --color-text-secondary: #4b5c6c;
+  --color-text-tertiary: #5d6c7a;
+  --color-text-disabled: #9aa3ab;
+  --color-accent: #0f5fc4;
+  --color-accent-hover: #0b4fa8;
+  --color-accent-active: #093f87;
   --color-text-on-accent: #ffffff;
-  --color-accent-soft: rgb(23 110 221 / 10%);
-  --color-success: #11704f;
-  --color-warning: #855600;
-  --color-danger: #c8424e;
-  --color-info: #0e66ad;
-  --color-derived: #3459b8;
-  --color-calculated: #7255c7;
-  --color-success-soft: rgb(22 129 91 / 10%);
-  --color-warning-soft: rgb(165 107 0 / 10%);
-  --color-danger-soft: rgb(200 66 78 / 10%);
-  --color-info-soft: rgb(20 121 201 / 10%);
-  --color-derived-soft: rgb(69 111 209 / 10%);
-  --color-calculated-soft: rgb(114 85 199 / 10%);
-  --color-focus: #1466cc;
-  --color-overlay: rgb(16 32 51 / 38%);
-  --shadow-popover: 0 12px 30px rgb(16 32 51 / 14%);
-  --shadow-drawer: 0 20px 48px rgb(16 32 51 / 18%);
+  --color-accent-soft: rgb(15 95 196 / 9%);
+  --color-success: #0f6b4a;
+  --color-warning: #8a5a00;
+  --color-danger: #b8323f;
+  --color-info: #0d5ea8;
+  --color-derived: #2f55b0;
+  --color-calculated: #6546b8;
+  --color-success-soft: rgb(15 107 74 / 9%);
+  --color-warning-soft: rgb(138 90 0 / 9%);
+  --color-danger-soft: rgb(184 50 63 / 9%);
+  --color-info-soft: rgb(13 94 168 / 9%);
+  --color-derived-soft: rgb(47 85 176 / 9%);
+  --color-calculated-soft: rgb(101 70 184 / 9%);
+  --color-focus: #0f5fc4;
+  --color-overlay: rgb(16 32 47 / 40%);
+  --shadow-popover: 0 14px 34px rgb(16 32 47 / 14%);
+  --shadow-drawer: 0 20px 48px rgb(16 32 47 / 18%);
+  --pattern-ink: #7d6c3f;
+  --pattern-base: #e3ddcd;
+  /* En claro, más valor es más oscuro. */
+  --ramp-1: #cfe2f5;
+  --ramp-2: #9cc4ea;
+  --ramp-3: #5b9bd6;
+  --ramp-4: #2a70b8;
+  --ramp-5: #0c4a8c;
 }
 
 :root {

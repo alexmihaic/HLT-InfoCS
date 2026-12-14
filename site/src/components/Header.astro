@@ -1,33 +1,59 @@
 ---
 import ThemeSelect from './ThemeSelect.astro';
 import Wordmark from './Wordmark.astro';
+import type { PageKey } from '../lib/navigation';
 
-type Page = 'home' | 'records' | 'municipalities' | 'atlas' | 'organisms' | 'search' | 'changes' | 'sources' | 'methodology' | 'following';
-interface Props { currentPage?: Page }
+interface Props { currentPage?: PageKey }
 const { currentPage } = Astro.props;
-const links: readonly { href: string; label: string; page: Page }[] = [
-  { href: '/', label: 'Inicio', page: 'home' },
-  { href: '/registros/', label: 'Actividad pública', page: 'records' },
-  { href: '/municipios/', label: 'Municipios', page: 'municipalities' },
-  { href: '/atlas/', label: 'Atlas', page: 'atlas' },
-  { href: '/organismos/', label: 'Administraciones', page: 'organisms' },
-  { href: '/buscar/', label: 'Buscar', page: 'search' },
-  { href: '/cambios/', label: 'Cambios observados', page: 'changes' },
-  { href: '/fuentes/', label: 'Fuentes y cobertura', page: 'sources' },
-  { href: '/metodologia/', label: 'Cómo trabaja InfoCs', page: 'methodology' },
+
+const explore: readonly { href: string; label: string; note: string; page: PageKey }[] = [
+  { href: '/atlas/', label: 'Atlas municipal', note: 'El mapa de los 135 municipios, indicador a indicador', page: 'atlas' },
+  { href: '/comparador/', label: 'Comparador', note: 'De dos a cuatro municipios en el mismo periodo', page: 'comparator' },
+  { href: '/municipios/', label: 'Directorio municipal', note: 'Las fichas y el observatorio de cada municipio', page: 'municipalities' },
 ];
+const primary: readonly { href: string; label: string; page: PageKey; mine?: boolean }[] = [
+  { href: '/', label: 'Inicio', page: 'home' },
+  { href: '/municipios/', label: 'Mi municipio', page: 'sheet', mine: true },
+  { href: '/registros/', label: 'Actividad pública', page: 'records' },
+  { href: '/cambios/', label: 'Cambios', page: 'changes' },
+  { href: '/fuentes/', label: 'Datos y fuentes', page: 'sources' },
+];
+const secondary: readonly { href: string; label: string; page: PageKey }[] = [
+  { href: '/organismos/', label: 'Administraciones', page: 'organisms' },
+  { href: '/metodologia/', label: 'Cómo trabaja InfoCs', page: 'methodology' },
+  { href: '/seguimiento/', label: 'Mi seguimiento', page: 'following' },
+];
+const inExplore = explore.some(link => link.page === currentPage);
+// En /buscar/ la página ya ofrece el buscador principal: la cabecera no lo duplica.
+const showSearch = currentPage !== 'search';
+const searchIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>';
 ---
 
 <header class="site-header">
   <div class="shell header-inner">
     <div class="brand"><Wordmark /><span class="brand-tag">Castelló en datos</span></div>
     <nav class="primary-nav" aria-label="Navegación principal">
-      {links.map((link) => <a href={link.href} aria-current={currentPage === link.page ? 'page' : undefined}>{link.label}</a>)}
+      {primary.slice(0, 2).map(link => <a href={link.href} aria-current={currentPage === link.page ? 'page' : undefined} data-my-municipality={link.mine ? '' : undefined}>{link.label}</a>)}
+      <details class="nav-drop" data-nav-drop>
+        <summary aria-current={inExplore ? 'true' : undefined}>
+          Explorar
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+        </summary>
+        <div class="nav-panel">
+          {explore.map(link => <a href={link.href} aria-current={currentPage === link.page ? 'page' : undefined}><strong>{link.label}</strong><small>{link.note}</small></a>)}
+        </div>
+      </details>
+      {primary.slice(2).map(link => <a href={link.href} aria-current={currentPage === link.page ? 'page' : undefined}>{link.label}</a>)}
     </nav>
     <div class="header-tools">
-      <a class="icon-button header-search" href="/buscar/" aria-label="Buscar" aria-current={currentPage === 'search' ? 'page' : undefined}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-      </a>
+      {showSearch && <form class="header-search" action="/buscar/" method="get" role="search">
+        <label class="visually-hidden" for="header-query">Preguntar o buscar en InfoCs</label>
+        <Fragment set:html={searchIcon} />
+        <input id="header-query" name="q" type="search" autocomplete="off" placeholder="Pregunta o busca…" />
+      </form>}
+      {showSearch && <a class="icon-button header-search-link" href="/buscar/" aria-label="Buscar">
+        <Fragment set:html={searchIcon} />
+      </a>}
       <a class="icon-button" href="/seguimiento/" aria-label="Mi seguimiento" title="Mi seguimiento" aria-current={currentPage === 'following' ? 'page' : undefined}>
         <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
       </a>
@@ -38,10 +64,26 @@ const links: readonly { href: string; label: string; page: Page }[] = [
           <span class="mobile-menu-label">Menú</span>
         </summary>
         <div class="mobile-menu-panel">
+          <form class="mobile-menu-search" action="/buscar/" method="get" role="search">
+            <label class="visually-hidden" for="menu-query">Preguntar o buscar en InfoCs</label>
+            <input id="menu-query" name="q" type="search" autocomplete="off" placeholder="Pregunta o busca…" />
+            <button class="search-submit" type="submit">Buscar</button>
+          </form>
           <nav aria-label="Navegación principal">
             <ul>
-              <li><a href="/seguimiento/" aria-current={currentPage === 'following' ? 'page' : undefined}>Mi seguimiento</a></li>
-              {links.map((link) => <li><a href={link.href} aria-current={currentPage === link.page ? 'page' : undefined}>{link.label}</a></li>)}
+              {primary.map(link => <li><a href={link.href} aria-current={currentPage === link.page ? 'page' : undefined} data-my-municipality={link.mine ? '' : undefined}>{link.label}</a></li>)}
+            </ul>
+          </nav>
+          <nav class="mobile-menu-group" aria-label="Explorar">
+            <p>Explorar</p>
+            <ul>
+              {explore.map(link => <li><a href={link.href} aria-current={currentPage === link.page ? 'page' : undefined}>{link.label}</a></li>)}
+            </ul>
+          </nav>
+          <nav class="mobile-menu-group" aria-label="Más secciones">
+            <p>Más</p>
+            <ul>
+              {secondary.map(link => <li><a href={link.href} aria-current={currentPage === link.page ? 'page' : undefined}>{link.label}</a></li>)}
             </ul>
           </nav>
           <ThemeSelect id="theme-select-mobile" />
@@ -52,14 +94,30 @@ const links: readonly { href: string; label: string; page: Page }[] = [
 </header>
 
 <script>
-  const menu = document.querySelector<HTMLDetailsElement>('[data-mobile-menu]');
-  menu?.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && menu.open) {
-      menu.open = false;
-      menu.querySelector('summary')?.focus();
+  import { FOLLOW_KEY } from '../lib/presentation/followPreferences';
+
+  // «Mi municipio» lleva directamente a la ficha del municipio que se sigue en este navegador, si lo hay.
+  try {
+    const stored = window.localStorage.getItem(FOLLOW_KEY);
+    const followed: unknown = stored ? (JSON.parse(stored) as { municipalities?: unknown }).municipalities : undefined;
+    const code = Array.isArray(followed) ? followed[0] : undefined;
+    if (typeof code === 'string' && /^\d{5}$/.test(code)) {
+      for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-my-municipality]')) link.href = '/municipios/' + code + '/';
     }
+  } catch {
+    // Sin almacenamiento disponible, el enlace lleva al directorio municipal.
+  }
+
+  // Los desplegables de la cabecera se cierran con Escape, al pulsar fuera o al abrir otro.
+  const drops = [...document.querySelectorAll<HTMLDetailsElement>('.site-header details')];
+  document.addEventListener('click', event => {
+    for (const drop of drops) if (drop.open && event.target instanceof Node && !drop.contains(event.target)) drop.open = false;
   });
-  document.addEventListener('click', (event) => {
-    if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    for (const drop of drops) if (drop.open) { drop.open = false; drop.querySelector('summary')?.focus(); }
+  });
+  for (const drop of drops) drop.addEventListener('toggle', () => {
+    if (drop.open) for (const other of drops) if (other !== drop) other.open = false;
   });
 </script>

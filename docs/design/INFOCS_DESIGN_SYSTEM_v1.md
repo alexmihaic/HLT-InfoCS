@@ -1,6 +1,6 @@
 # InfoCs Design System v1
 
-**Estado:** sistema aprobado, aplicado a la slice Astro actual.
+**Estado:** sistema histórico. PRODUCT-01 (diciembre de 2026) evoluciona radios, tema claro, tipografía y navegación; la dirección vigente está en `PRODUCT-01_SISTEMA_VISUAL.md`.
 **Fuente:** conversación de diseño InfoCs y boards incluidos en `reference/`.
 
 ## Dirección

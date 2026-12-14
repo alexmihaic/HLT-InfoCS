@@ -17,9 +17,9 @@ test('municipality filter states its BOE-title scope, points to Organismos and o
   assert.match(list, /Municipio del título BOE y administración BDNS corresponden a fuentes distintas/);
 });
 
-test('header tag appears only from 1100px, where it no longer collides with the navigation', async () => {
-  const css = await readFile(new URL('../src/styles/global.css', import.meta.url), 'utf8');
-  assert.match(css, /@media \(min-width: 1100px\) \{\s*\.brand-tag \{ display: inline; \}\s*\}/);
-  const block = css.match(/@media \(min-width: 1024px\) \{[\s\S]*?\n\}/)[0];
+test('header tag appears only from 1360px, where it no longer collides with the navigation', async () => {
+  const css = await readFile(new URL('../src/styles/components.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(min-width: 1360px\) \{\s*\.brand-tag \{ display: inline; \}\s*\}/);
+  const block = css.match(/@media \(min-width: 1100px\) \{[\s\S]*?\n\}/)[0];
   assert.doesNotMatch(block, /\.brand-tag/);
 });

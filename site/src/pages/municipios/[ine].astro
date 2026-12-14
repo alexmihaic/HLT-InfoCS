@@ -43,28 +43,36 @@ export async function getStaticPaths() {
 
 const { municipality, records, sources, historyIds, reasons } = Astro.props;
 const searchPath = '/buscar/?municipio=' + municipality.code;
+const atlasPath = '/atlas/?municipio=' + municipality.code;
+const comparePath = '/comparador/?municipios=' + municipality.code;
 const feed = municipalityFeed(municipality.code);
+const [primaryName, ...otherNames] = municipality.name.split('/');
 ---
-<BaseLayout title={municipality.name} description="Contexto socioeconómico y publicaciones con un vínculo municipal acreditado en InfoCs." currentPage="municipalities" canonicalPath={municipalityPath(municipality.code)} feeds={[{ href: feed, title: municipality.name }]}>
+<BaseLayout title={municipality.name} description="Contexto socioeconómico y publicaciones con un vínculo municipal acreditado en InfoCs." currentPage="sheet" canonicalPath={municipalityPath(municipality.code)} feeds={[{ href: feed, title: municipality.name }]}>
   <nav class="breadcrumbs" aria-label="Ruta de navegación">
-    <a href="/municipios/">Municipios</a><span aria-hidden="true">/</span><span aria-current="page">{municipality.name}</span>
+    <a href="/municipios/">Municipios</a><span aria-hidden="true">/</span><span aria-current="page">{primaryName}</span>
   </nav>
-  <section class="page-intro municipal-intro" aria-labelledby="page-title">
+  <header class="muni-head">
     <p class="eyebrow">Municipio · INE {municipality.code}</p>
-    <h1 id="page-title">{municipality.name}</h1>
-    {municipality.variants.length > 1 && <p class="fact-note">Denominaciones oficiales: {municipality.variants.join(' · ')}</p>}
-    <div class="municipal-actions">
-      <a class="text-link" href="#observatorio">Ver contexto socioeconómico</a>
-      <a class="text-link" href={'/comparador/?municipios=' + municipality.code}>Comparar municipio</a>
-      <a class="text-link" href={searchPath}>Buscar en este municipio</a>
-      <a class="text-link" href="/municipios/">Ver todos los municipios</a>
+    <h1 id="page-title">{primaryName}{otherNames.length > 0 && <span class="muni-variants">{otherNames.join(' · ')}</span>}</h1>
+    <div class="muni-tools">
+      <FollowControl kind="municipalities" identity={municipality.code} feed={feed} />
+      <nav class="muni-links" aria-label="Herramientas para este municipio">
+        <a class="text-link" href={atlasPath}>Ver en el Atlas</a>
+        <a class="text-link" href={comparePath}>Comparar<span class="visually-hidden"> con otro municipio</span></a>
+        <a class="text-link" href={searchPath}>Buscar aquí<span class="visually-hidden"> en este municipio</span></a>
+      </nav>
     </div>
-    <FollowControl kind="municipalities" identity={municipality.code} feed={feed} />
-    <MunicipalitySelector id="municipality-detail-select" current={municipality.code} />
-  </section>
+    <MunicipalitySelector id="municipality-detail-select" current={municipality.code} label="Cambiar de municipio" />
+  </header>
   <MunicipalObservatory code={municipality.code} />
-  <section class="page-section" aria-labelledby="municipal-activity">
-    <h2 id="municipal-activity">Publicaciones con vínculo acreditado</h2>
+  <section class="rule-section" id="municipal-activity" aria-labelledby="municipal-activity-title">
+    <header class="rule-head">
+      <div>
+        <p class="eyebrow">Actividad pública</p>
+        <h2 id="municipal-activity-title">Publicaciones con vínculo acreditado</h2>
+      </div>
+    </header>
     {records.length > 0
       ? <RecordList {records} {sources} {historyIds} municipalReasons={reasons} countLabel={records.length + (records.length === 1 ? ' publicación vinculada' : ' publicaciones vinculadas')} />
       : <div class="empty-state" data-municipal-empty>
@@ -73,7 +81,7 @@ const feed = municipalityFeed(municipality.code);
           <div class="municipal-actions"><a href="/registros/">Ver actividad provincial</a><a href="/fuentes/">Ver fuentes y cobertura</a></div>
         </div>}
   </section>
-  <aside class="surface-panel municipal-coverage" aria-labelledby="municipal-scope">
+  <aside class="muni-scope" aria-labelledby="municipal-scope">
     <h2 id="municipal-scope">Qué cubre esta página</h2>
     <p>La sección de actividad incluye publicaciones del BOE cuyo título oficial identifica al ayuntamiento convocante. Esta evidencia describe quién convoca.</p>
     <p>La cobertura de BDNS es provincial. Sus <a href="/organismos/">agrupaciones por organismo</a> se consultan por separado. El BOP de Castellón sigue pendiente de aclarar las condiciones de reutilización.</p>

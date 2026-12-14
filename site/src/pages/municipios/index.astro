@@ -3,12 +3,12 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { municipalities, municipalityReference, municipalityReferenceDate } from '../../lib/data/municipalities';
 import { municipalityPath, municipalityTerms } from '../../lib/presentation/municipalityIdentity';
 ---
-<BaseLayout title="Municipios" description="Directorio INE de los municipios de la provincia de Castellón." currentPage="municipalities">
+<BaseLayout editorial title="Municipios" description="Directorio de municipios de Castellón con acceso a sus observatorios estadísticos y publicaciones vinculadas." currentPage="municipalities">
   <section class="page-intro" aria-labelledby="page-title">
     <p class="eyebrow">Provincia de Castellón</p>
     <h1 id="page-title">Municipios</h1>
-    <p class="lede">Explora los {municipalities.length} municipios del catálogo INE y consulta las publicaciones con un vínculo acreditado.</p>
-    <p class="fact-note">El catálogo identifica municipios. La cobertura de publicaciones depende de las fuentes y de la evidencia de cada ficha. <a href="/fuentes/">Ver fuentes y cobertura</a>.</p>
+    <p class="lede">Abre el observatorio de cualquiera de los {municipalities.length} municipios del catálogo del INE y consulta sus indicadores y publicaciones vinculadas.</p>
+    <p class="fact-note">Las series disponibles dependen del municipio, el indicador y el periodo. Las publicaciones se muestran cuando existe un vínculo acreditado. <a href="/fuentes/">Ver fuentes y cobertura</a>.</p>
   </section>
   <section aria-labelledby="directory-title" data-municipal-directory>
     <h2 id="directory-title">Directorio municipal</h2>
@@ -22,7 +22,7 @@ import { municipalityPath, municipalityTerms } from '../../lib/presentation/muni
       {municipalities.map(municipality => (
         <li data-ine={municipality.code} data-terms={JSON.stringify(municipalityTerms(municipality))}>
           <a class="organism-link" href={municipalityPath(municipality.code)}>
-            <span class="organism-name">{municipality.name}</span>
+            <span class="organism-name">{municipality.name.replaceAll("/", " / ")}</span>
             <span class="count-note">INE {municipality.code}</span>
           </a>
         </li>

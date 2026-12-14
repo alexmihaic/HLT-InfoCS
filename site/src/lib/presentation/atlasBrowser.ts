@@ -52,7 +52,7 @@ function showTooltip(code: string | undefined, event: PointerEvent) {
     return;
   }
   const cell = dataset.rows[town.code][currentPeriod];
-  set('tooltip-name', town.name);
+  set('tooltip-name', town.name.replaceAll('/', ' / '));
   set('tooltip-value', atlasValue(cell, dataset.digits) + ' ' + dataset.unit);
   set('tooltip-state', cell[1]);
   tooltip.hidden = false;
@@ -70,7 +70,7 @@ function updateSelection() {
   const town = selected ? towns.get(selected) : undefined;
   if (!town) return;
   const [value, state, marker] = dataset.rows[town.code][currentPeriod];
-  set('selected-name', town.name);
+  set('selected-name', town.name.replaceAll('/', ' / '));
   set('selected-value', value !== null || marker ? atlasValue(dataset.rows[town.code][currentPeriod], dataset.digits) : state);
   set('selected-unit', value !== null || marker ? dataset.unit : '');
   set('selected-state', value !== null || marker ? state + ' · ' : '');

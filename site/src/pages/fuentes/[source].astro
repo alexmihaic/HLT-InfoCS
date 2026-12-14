@@ -32,7 +32,7 @@ const historyIds = new Set(detail.records
   .map((record) => record.id));
 ---
 
-<BaseLayout title={source.name} description={`Origen, alcance y disponibilidad de ${source.name} en InfoCs.`} currentPage="sources">
+<BaseLayout editorial title={source.name} description={`Origen, alcance y disponibilidad de ${source.name} en InfoCs.`} currentPage="sources">
   <article class="source-detail-page content-shell">
     <nav class="breadcrumbs" aria-label="Ruta de navegación">
       <a href="/fuentes/">Fuentes</a><span aria-hidden="true">/</span><span aria-current="page">{sourceLabel(source.sourceId, [source])}</span>

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(SITE, 'dist');
 const DATA = resolve(SITE, '..', 'data');
-const HOME_LIMIT = 10;
+const HOME_LIMIT = 6;
 const FRESHNESS_CLAIMS = [/tiempo real/i, /actualizad[oa] hoy/i, /siempre actualizad/i, /al minuto/i];
 const STATE_CLAIMS = [/abierta ahora/i, /plazo abierto/i, /plazo cerrado/i, /convocatoria cerrada/i];
 
@@ -97,10 +97,10 @@ const home = await readPage(page());
 if (!home) fail('falta la portada');
 else {
   const text = visibleText(home);
-  for (const required of ['Qué puedes consultar', 'Qué fuentes tienen contenido público', 'Qué no cubre todavía InfoCs', 'Portal generado el']) {
+  for (const required of ['Categorías de información', 'De dónde vienen los datos', 'Qué no cubre todavía InfoCs', 'Portal generado el']) {
     if (!text.includes(required)) fail(`la portada no contiene «${required}»`);
   }
-  if (!text.includes(`${publishedRecords.length} registros publicados`)) fail('la portada no muestra el total de registros publicados');
+  if (!text.includes(`${publishedRecords.length} publicaciones`)) fail('la portada no muestra el total de publicaciones');
   for (const sourceId of publishedSources) {
     const health = await json(join(DATA, 'health', `${sourceId}.json`));
     if (health?.last_success_at) {

@@ -16,7 +16,7 @@ export function financeSeries(code: string): StatisticsSeries[] {
     : `Para ${recent.ejercicio}, ${formatEuro(recent.deuda_eur)} ÷ ${integer.format(population)} habitantes (1 de enero de ${recent.ejercicio}). El resultado se redondea a céntimos.`;
   return (['deuda-viva', 'deuda-por-habitante'] as const).map(id => {
     const perResident = id === 'deuda-por-habitante';
-    const observations: StatisticsPoint[] = history.map(row => {
+    const observations: StatisticsPoint[] = history.map((row, index) => {
       const value = perResident ? row.deuda_por_habitante_eur : row.deuda_eur;
       return {
         time: observationTime(row.ejercicio),
@@ -27,6 +27,8 @@ export function financeSeries(code: string): StatisticsSeries[] {
         state: value === null ? 'Sin padrón compatible' : perResident ? 'Cálculo de InfoCs'
           : row.archivo_hacienda ? 'Dato oficial · Excel' : 'Dato oficial · miles redondeados',
         tone: value === null ? 'limited' : undefined,
+        // El cambio de precisión también interrumpe el trazo de la serie.
+        breakBefore: index > 0 && Boolean(row.archivo_hacienda) !== Boolean(history[index - 1].archivo_hacienda),
         comparable: !perResident && Boolean(row.archivo_hacienda) === Boolean(recent.archivo_hacienda),
       };
     });

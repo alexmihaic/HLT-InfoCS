@@ -1,5 +1,7 @@
 # Arquitectura de información frontend v1
 
+Nota (PRODUCT-01, diciembre de 2026): la navegación global y la portada se han reorganizado; véase `design/PRODUCT-01_SISTEMA_VISUAL.md`. Las rutas públicas y los parámetros se mantienen.
+
 Estado: superficies públicas implementadas en 09D sobre la slice Astro de
 09A/09B y el sistema visual aprobado de 09C. El
 frontend lee Records y Events canónicos en build; no reinterpreta reglas de
