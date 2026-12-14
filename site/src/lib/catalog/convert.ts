@@ -50,7 +50,7 @@ export function fromM17(code: string, id: string, data: M17Export, edition: stri
       raw: row.raw_token || null, bound: parseBound(row.raw_token), notes: row.adrh_method ? ['Método ADRH: ' + row.adrh_method] : [],
       provenance: {
         organization, url: capture?.url ?? null, documentation: capture?.documentation ?? null, sha256: capture?.sha256 ?? null,
-        consultedAt: capture?.checked_at ?? null, preservedAt: capture?.file_mtime_utc ?? null, publishedAt: capture?.published_at ?? null,
+        consultedAt: capture?.checked_at ?? null, consultedScope: 'fichero', preservedAt: capture?.file_mtime_utc ?? null, publishedAt: capture?.published_at ?? null,
         line: row.line, edition,
       },
     };
@@ -65,7 +65,7 @@ function fromCommon(code: string, id: string, data: EmploymentExport | HousingEx
     return {
       ...base(id, code, row.periodo, row.unidad), value: row.valor, availability, raw: row.marca_origen, bound: parseBound(row.marca_origen), notes: [],
       provenance: { organization: row.organismo, url: row.fuente, documentation: row.metodologia, sha256: row.sha256_fuente,
-        consultedAt: data.consulta, publishedAt: null, line: null, edition },
+        consultedAt: data.consulta, consultedScope: 'coleccion', publishedAt: null, line: null, edition },
     };
   });
 }
@@ -83,7 +83,7 @@ export function fromDebt(code: string, id: string, data: DebtExport, edition: st
       notes: !perHead ? [] : value === null ? ['Sin padrón compatible: ' + row.estado_poblacion] : [`Padrón ${row.poblacion_ine} a ${row.fecha_poblacion}`],
       provenance: {
         organization: data.origen_deuda, url: row.archivo_hacienda ?? row.informe_hacienda, documentation: data.catalogo,
-        sha256: row.sha256_hacienda, consultedAt: row.consultado_hacienda, publishedAt: null,
+        sha256: row.sha256_hacienda, consultedAt: row.consultado_hacienda, consultedScope: 'fichero', publishedAt: null,
         line: row.fila_hoja_hacienda ?? row.linea_en_extraccion, edition,
       },
     } as Observation;
@@ -109,7 +109,7 @@ export function fromLiquidation(code: string, id: string, data: { consulta: stri
       notes: row && value === null ? [row[state]] : row && derived ? [`Padrón ${row.poblacion_ine} a ${row.fecha_poblacion}`] : [],
       provenance: row ? {
         organization: conprelOrganization, url: row.fuente_liquidacion, documentation: conprelBase(row.fuente_liquidacion), sha256: row.sha256_conprel,
-        consultedAt: data!.consulta, publishedAt: null, line: null, edition,
+        consultedAt: data!.consulta, consultedScope: 'coleccion', publishedAt: null, line: null, edition,
       } : { organization: conprelOrganization, url: null, documentation: null, sha256: null, consultedAt: null, publishedAt: null, line: null, edition },
     };
   });
@@ -129,7 +129,7 @@ export function fromFunctional(code: string, id: string, area: string, data: Fun
       notes: data && !item ? [withBreakdown ? 'Área ausente del desglose publicado' : 'Sin desglose publicado'] : [],
       provenance: {
         organization: conprelOrganization, url: sample?.fuente_liquidacion ?? null, documentation: sample ? conprelBase(sample.fuente_liquidacion) : null,
-        sha256: sample?.sha256_conprel ?? null, consultedAt: data?.consulta ?? null, publishedAt: null, line: null, edition,
+        sha256: sample?.sha256_conprel ?? null, consultedAt: data?.consulta ?? null, consultedScope: 'coleccion', publishedAt: null, line: null, edition,
       },
     };
   });

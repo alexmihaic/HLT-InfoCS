@@ -5,6 +5,8 @@
  */
 import { answer, dataNeeds, isStatisticalQuery, type Answer } from '../lib/query/answer';
 import { catalogUrl, createBrowserStatistics, type StaticCatalog } from '../lib/query/browser';
+import { renderCheck } from '../lib/trust/client';
+import { checkChange, checkDifference, checkValue } from '../lib/trust/model';
 import { interpret } from '../lib/query/interpret';
 import { INE_MUNICIPALITY } from '../lib/presentation/municipalityIdentity';
 
@@ -71,7 +73,7 @@ const kickers: Record<Answer['kind'], string> = {
   clarify: 'Consulta por aclarar', incomplete: 'Falta información', refusal: 'Sin respuesta calculable',
 };
 
-function render(result: Answer, municipality: string | null): void {
+function render(result: Answer, municipality: string | null, statistics: Engine['statistics']): void {
   if (!root) return;
   root.replaceChildren();
   const card = el('article', `stat stat-${result.kind}`, '', root);
@@ -101,6 +103,16 @@ function render(result: Answer, municipality: string | null): void {
     if (result.availability) tag(result.availability.state, result.availability.label, el('p', 'stat-availability', '', main));
   }
   if (result.message) el('p', 'stat-message', result.message, main);
+  if (result.check) {
+    const wrap = el('div', 'stat-check', '', main);
+    const button = el('button', 'stat-check-button', 'Comprobar esta cifra', wrap);
+    button.type = 'button';
+    button.setAttribute('aria-expanded', 'false');
+    const slot = el('div', '', '', wrap);
+    slot.dataset.checkSlot = '';
+    button.addEventListener('click', () => void revealCheck(button, statistics, result));
+    slot.hidden = true;
+  }
 
   if (result.entries.length) {
     const list = el('ul', 'stat-entries', '', main);
@@ -199,6 +211,25 @@ function render(result: Answer, municipality: string | null): void {
   }
 }
 
+/** TRUST-01 · Abre la comprobación bajo la cifra con el mismo motor ya cargado; no repite descargas. */
+async function revealCheck(button: HTMLButtonElement, statistics: Engine['statistics'], result: Answer): Promise<void> {
+  const ref = result.check;
+  if (!ref) return;
+  button.hidden = true;
+  const slot = button.parentElement!.querySelector<HTMLElement>('[data-check-slot]')!;
+  const show = (check: Parameters<typeof renderCheck>[1]) => renderCheck(el('div', '', '', slot), check);
+  try {
+    const [code] = ref.municipalities;
+    if (result.kind === 'change' && ref.change) show(checkChange(statistics, ref.indicator, code, ...ref.change));
+    else if (result.kind === 'compare' && ref.municipalities.length === 2) show(checkDifference(statistics, ref.indicator, ...ref.municipalities as [string, string], ref.period ?? undefined));
+    else for (const municipality of ref.municipalities) show(checkValue(statistics, ref.indicator, municipality, ref.period));
+    if (!slot.childElementCount) show(null);
+  } catch {
+    show(null);
+  }
+  slot.hidden = false;
+}
+
 function hide(): void {
   root?.replaceChildren();
   if (root) root.hidden = true;
@@ -227,7 +258,7 @@ async function run(): Promise<void> {
     if (current !== requestNumber) return;
     const result = answer(statistics, interpretation);
     if (!result) { hide(); return; }
-    render(result, municipality);
+    render(result, municipality, statistics);
   } catch {
     if (current !== requestNumber || !root) return;
     root.hidden = false;

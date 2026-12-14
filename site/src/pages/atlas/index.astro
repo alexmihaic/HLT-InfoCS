@@ -6,6 +6,8 @@ import { municipalities } from '../../lib/data/municipalities';
 import { atlasBands, atlasClass, atlasValue, availability } from '../../lib/presentation/atlas';
 import { statisticsPeriod } from '../../lib/presentation/statistics';
 import '../../styles/atlas.css';
+import '../../styles/query.css';
+import '../../styles/trust.css';
 
 const { width, height, credit, license, source } = geography;
 const shapes: Record<string, { d: string; center: number[] }> = geography.features;
@@ -120,6 +122,8 @@ const coverage = municipalities.filter(({ code }) => data.rows[code][initial][0]
             <div data-selected-data hidden>
               <p class="atlas-context-value"><strong data-selected-value></strong> <span data-selected-unit></span></p>
               <p class="atlas-context-state"><span data-selected-state></span> <span data-selected-period></span></p>
+              <button type="button" class="stat-check-button" data-check-open hidden>Comprobar esta cifra</button>
+              <div data-check-slot hidden></div>
             </div>
           </div>
           <a data-selected-link hidden>Ver ficha municipal <span aria-hidden="true">↗</span></a>

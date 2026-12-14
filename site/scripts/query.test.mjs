@@ -199,7 +199,10 @@ test('la interfaz mantiene el buscador administrativo y añade la respuesta esta
   assert.ok((page.match(/href="\/buscar\/\?q=/g) ?? []).length >= 7);
   const scripts = [...page.matchAll(/<script type="module" src="(\/_astro\/[^"]+)"/g)].map(m => m[1]);
   assert.ok(scripts.length >= 2);
-  const bundles = await Promise.all(scripts.map(src => readFile(new URL(src.slice(1), dist), 'utf8')));
+  let bundles = await Promise.all(scripts.map(src => readFile(new URL(src.slice(1), dist), 'utf8')));
+  // TRUST-01 mueve el motor a un fragmento compartido por buscador, Atlas y Comparador: se sigue su importación estática.
+  const imported = bundles.flatMap(code => [...code.matchAll(/from"([^"]+\.js)"/g)].map(m => m[1])).filter(src => !scripts.includes(src));
+  bundles = bundles.concat(await Promise.all(imported.map(src => readFile(new URL(src.replace(/^\//, ''), new URL('_astro/', dist)), 'utf8'))));
   assert.ok(bundles.some(code => code.includes('/catalogo/indicadores.json')));
   assert.ok(bundles.every(code => code.length < 120_000), 'el JavaScript inicial no debe incluir las series');
   assert.ok(!bundles.some(code => code.includes('"12040":')), 'sin datos municipales embebidos');

@@ -1,9 +1,11 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/query.css';
 import { atlasDataset, defaultIndicator } from '../../lib/data/atlas';
 import { comparisonIndicators } from '../../lib/data/comparison';
 import { municipalities } from '../../lib/data/municipalities';
 import '../../styles/comparison.css';
+import '../../styles/trust.css';
 
 const data = atlasDataset(defaultIndicator);
 const categories = [...new Set(comparisonIndicators.map(item => item.category))];
@@ -63,9 +65,10 @@ const categories = [...new Set(comparisonIndicators.map(item => item.category))]
           <div class="comparison-table" id="tabla-comparativa">
             <table>
               <caption data-caption></caption>
-              <thead><tr><th scope="col">Municipio</th><th scope="col">Valor</th><th scope="col">Estado</th></tr></thead>
+              <thead><tr><th scope="col">Municipio</th><th scope="col">Valor</th><th scope="col">Estado</th><th scope="col"><span class="visually-hidden">Comprobar</span></th></tr></thead>
               <tbody data-current></tbody>
             </table>
+            <div data-check-panel role="region" aria-label="Comprobación de la cifra" hidden></div>
           </div>
         </section>
 

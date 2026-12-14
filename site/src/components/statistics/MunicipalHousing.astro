@@ -21,7 +21,7 @@ const anchor = (id: string) => 'indicator-vivienda-' + id;
   </header>
   <p class="obs-note">Alquiler declarado, compraventas, oferta turística en plataformas y parque residencial censado.</p>
   <p class="obs-note">El alquiler declarado recoge las rentas de vivienda habitual que figuran en el IRPF. Los precios actuales de los anuncios inmobiliarios son precios de oferta.</p>
-  <div class="ind-list">{series.map((item, index) => <StatisticsDetail series={item} anchor={anchor(item.id)} {downloads} downloadLabel="Descargas de vivienda" open={index === 0} />)}</div>
+  <div class="ind-list">{series.map((item, index) => <StatisticsDetail {code} series={item} anchor={anchor(item.id)} {downloads} downloadLabel="Descargas de vivienda" open={index === 0} />)}</div>
   <details class="obs-details">
     <summary>Cobertura de los últimos datos</summary>
     <ul>

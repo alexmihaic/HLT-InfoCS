@@ -1,0 +1,57 @@
+---
+/**
+ * TRUST-01 · «Comprobar esta cifra» (renderizado en compilación: observatorio municipal). Recibe el modelo de
+ * lib/trust/model.ts; `null` cuando el motor no tiene observación para esa cifra y entonces no se pinta nada.
+ */
+import type { FigureCheck } from '../../lib/trust/model';
+import '../../styles/trust.css';
+
+interface Props { check: FigureCheck | null; id?: string }
+const { check, id } = Astro.props;
+// El resumen ya muestra valor y periodo: en una comprobación de un solo dato no se repiten en la lista.
+const single = check?.subjects.length === 1;
+---
+{check && <div class="check-live" data-check-live data-series-id={check.indicator.id} data-code={check.subjects[0].municipality.code}>
+  <details class="check" id={id} data-check data-complete={check.complete ? '' : undefined}>
+  <summary>
+    <span>Comprobar esta cifra</span>
+    <span class="check-summary-meta">{check.subjects.map(s => [s.role, s.value, s.period, s.availability.label].filter(Boolean).join(' · ')).join(' | ')}</span>
+  </summary>
+  <div class="check-body">
+    <p class="check-def"><strong>{check.indicator.name}.</strong> {check.indicator.definition}</p>
+    {check.subjects.map(s => <section aria-label={s.role ? s.role : 'Dato de origen'}>
+      <h4>{s.role ?? 'Origen del dato'}</h4>
+      <dl class="check-facts">
+        <dt>Municipio</dt><dd>{s.municipality.name.split('/')[0]} <span class="visually-hidden">código INE</span><span class="check-mono">({s.municipality.code})</span></dd>
+        {!single && <><dt>Periodo</dt><dd>{s.period}</dd><dt>Valor</dt><dd><strong>{s.value}</strong></dd></>}
+        {s.raw && <><dt>Marca original de la fuente</dt><dd><span class="check-mono">{s.raw}</span></dd></>}
+        {s.essential.map(f => <><dt>{f.label}</dt><dd>{f.href && /^https?:\/\//.test(f.href) ? <a href={f.href} rel="noopener noreferrer">{f.value}</a> : f.href ? <a href={f.href}>{f.value}</a> : f.value}{f.note && <><br /><span class="check-note">{f.note}</span></>}</dd></>)}
+      </dl>
+      {s.missing.length > 0 && <p class="check-missing">Procedencia incompleta: no consta {s.missing.join(', ')}.</p>}
+      {s.warnings.length > 0 && <ul class="check-warn">{s.warnings.map(w => <li>{w}</li>)}</ul>}
+    </section>)}
+    {check.warnings.map(w => <p class="check-def"><strong>{w.label}.</strong> {w.text}</p>)}
+    {check.derivation && <section class="check-derived" aria-label="Cálculo de InfoCs">
+      <h4>Cálculo de InfoCs</h4>
+      <p>{check.derivation.summary}</p>
+      <p><strong>Fórmula:</strong> {check.derivation.formula}</p>
+      <ul>{check.derivation.inputs.map(i => <li>{i.label}: <strong>{i.value}</strong> ({i.organization})</li>)}</ul>
+      <p><strong>Limitaciones:</strong></p>
+      <ul>{check.derivation.limitations.map(l => <li>{l}</li>)}</ul>
+    </section>}
+    <details class="check-tech">
+      <summary>Detalles técnicos</summary>
+      {check.subjects.map(s => <dl class="check-facts">
+        {s.technical.map(f => <><dt>{f.label}</dt><dd>{f.href && /^https?:\/\//.test(f.href) ? <a href={f.href} rel="noopener noreferrer">{f.value}</a> : f.value}{f.note && <><br /><span class="check-note">{f.note}</span></>}</dd></>)}
+      </dl>)}
+    </details>
+    <nav class="check-links" aria-label="Consultas relacionadas">{check.links.map(l => <a href={l.href}>{l.label}</a>)}</nav>
+    <label class="check-reference">Referencia de la cifra<textarea readonly rows={check.subjects.length + 1}>{check.reference}</textarea></label>
+    <button type="button" data-check-copy data-copied="Referencia copiada">Copiar referencia</button>
+  </div>
+</details>
+</div>}
+<script>
+  import { bindCopy } from '../../lib/trust/copy';
+  for (const root of document.querySelectorAll<HTMLElement>('[data-check]')) bindCopy(root);
+</script>

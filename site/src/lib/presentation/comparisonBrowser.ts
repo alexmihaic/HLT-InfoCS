@@ -5,7 +5,25 @@ import {
 } from './comparison';
 import { drawComparisonHistory, lineSample, node } from './comparisonChart';
 import { statisticsPeriod } from './statistics';
+import { renderCheck, trustEngine } from '../trust/client';
+import { checkValue as check } from '../trust/model';
 
+/** TRUST-01 · Comprobación de un valor individual con el motor de DATA-01 cargado solo al pedirse. */
+const fetchJson = async (url: string) => { const r = await fetch(url); return r.status === 404 ? null : r.ok ? r.json() : null; };
+const checkPanel = document.querySelector<HTMLElement>('[data-check-panel]')!;
+async function checkValueOf(code: string) {
+  checkPanel.hidden = false;
+  checkPanel.setAttribute('aria-busy', 'true');
+  try {
+    const engine = await trustEngine(fetchJson);
+    await engine.ensure(data.id, code);
+    renderCheck(checkPanel, check(engine.statistics, data.id, code, activePeriod));
+  } catch {
+    renderCheck(checkPanel, null);
+  } finally {
+    checkPanel.removeAttribute('aria-busy');
+  }
+}
 const root = document.querySelector<HTMLElement>('[data-comparison]')!;
 const field = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>('[data-' + key + ']')!;
 const category = field<HTMLSelectElement>('category');
@@ -74,6 +92,8 @@ function townCell(town: SelectedComparisonTown) {
 }
 
 function drawCurrent(index: number, selected: SelectedComparisonTown[]) {
+  checkPanel.hidden = true;
+  checkPanel.replaceChildren();
   const cells = selected.map(town => data.rows[town.code][index]);
   const values = cells.flatMap(cell => {
     const value = chartValue(cell);
@@ -90,7 +110,12 @@ function drawCurrent(index: number, selected: SelectedComparisonTown[]) {
     const value = chartValue(cell);
     const readout = comparisonValue(cell, data);
     const row = node('tr');
-    row.append(townCell(town), node('td', readout), node('td', cell[1]));
+    const action = node('td');
+    const button = node('button', 'Comprobar esta cifra', 'stat-check-button');
+    button.type = 'button';
+    button.addEventListener('click', () => void checkValueOf(town.code));
+    action.append(button);
+    row.append(townCell(town), node('td', readout), node('td', cell[1]), action);
     currentRows.push(row);
 
     const bar = tone(node('div', undefined, 'comparison-bar'), town.tone);

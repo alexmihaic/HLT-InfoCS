@@ -34,6 +34,8 @@ export interface Answer {
   links: { label: string; href: string }[];
   /** Consultas completas que el usuario puede lanzar para continuar. */
   alternatives: { label: string; detail?: string; q: string }[];
+  /** Identificadores de la cifra respondida, para «Comprobar esta cifra» (TRUST-01). Null cuando no hay dato que comprobar. */
+  check: { indicator: string; municipalities: string[]; period: string | null; change?: [from: string, to: string] } | null;
 }
 
 const number = new Intl.NumberFormat('es-ES', { useGrouping: 'always', maximumFractionDigits: 2 });
@@ -102,7 +104,7 @@ const uniqueSources = (items: AnswerSource[]) => [...new Map(items.map(item => [
 
 const empty = (kind: Answer['kind'], title: string): Answer => ({
   kind, title, headline: null, figure: null, percent: null, entries: [], availability: null, interpreted: { municipalities: [], indicator: null, period: null, unit: null },
-  details: [], tables: [], notes: [], message: null, sources: [], links: [], alternatives: [],
+  details: [], tables: [], notes: [], message: null, sources: [], links: [], alternatives: [], check: null,
 });
 
 /** Indicadores y municipios cuyas distribuciones hay que cargar antes de responder. */
@@ -250,6 +252,7 @@ function build(stats: Statistics, it: Interpretation): Answer | null {
     a.interpreted = interpreted(def, period ? periodLabel(period) : null);
     if (observations[0]) a.interpreted.unit = unitLabel(observations[0].unit);
     a.sources = uniqueSources(observations.map(o => source(o, def)));
+    a.check = { indicator: def.id, municipalities: [...new Set(observations.map(o => o.municipality))], period: period ?? observations[0]?.period ?? null };
     a.links = linksFor(def, towns, period);
     a.notes.push(...new Set(observations.map(caveat).filter((n): n is string => !!n)));
     return a;
@@ -365,6 +368,7 @@ function build(stats: Statistics, it: Interpretation): Answer | null {
         );
         a.notes.push(...changeResult.notes);
         a.kind = 'change';
+        if (a.check) a.check.change = [c.from.period, c.to.period];
         a.sources = uniqueSources([c.from, c.to].map(o => source(o, def)));
       } else {
         a.kind = 'series';

@@ -1,6 +1,31 @@
 import { comparisonUrl, defaultTowns } from './comparison';
 import { atlasBands, atlasClass, atlasValue, type AtlasDataset } from './atlas';
 import { statisticsPeriod } from './statistics';
+import { renderCheck, trustEngine } from '../trust/client';
+import { checkValue as check } from '../trust/model';
+
+/** TRUST-01 · Comprobación del municipio seleccionado; el motor de DATA-01 solo se carga al pedirse. */
+const checkOpen = document.querySelector<HTMLButtonElement>('[data-check-open]')!;
+const checkSlot = document.querySelector<HTMLElement>('[data-check-slot]')!;
+const fetchJson = async (url: string) => { const r = await fetch(url); return r.status === 404 ? null : r.ok ? r.json() : null; };
+let checkRequest = 0;
+checkOpen.addEventListener('click', async () => {
+  const code = selected;
+  const period = dataset.periods[currentPeriod];
+  const id = dataset.id;
+  const ticket = ++checkRequest;
+  checkSlot.hidden = false;
+  checkSlot.setAttribute('aria-busy', 'true');
+  try {
+    const engine = await trustEngine(fetchJson);
+    await engine.ensure(id, code!);
+    if (ticket === checkRequest) renderCheck(checkSlot, check(engine.statistics, id, code!, period));
+  } catch {
+    if (ticket === checkRequest) renderCheck(checkSlot, null);
+  } finally {
+    if (ticket === checkRequest) checkSlot.removeAttribute('aria-busy');
+  }
+});
 
 const root = document.querySelector<HTMLElement>('[data-atlas]')!;
 const select = <T extends HTMLElement | SVGElement = HTMLElement>(key: string) => root.querySelector<T>('[data-' + key + ']')!;
@@ -80,6 +105,7 @@ function updateSelection() {
   link.hidden = false;
   select('selected-prompt').hidden = true;
   select('selected-data').hidden = false;
+  checkOpen.hidden = false;
   select<SVGUseElement>('outline').setAttribute('href', '#atlas-ine-' + town.code);
 }
 

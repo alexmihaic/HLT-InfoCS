@@ -44,7 +44,7 @@ const hasPending = markers.some(point => point.tone === 'pending');
     <div class="explorer" data-explorer hidden>
       <label>Periodo
         <select aria-label={`Periodo de ${series.label}`}>
-          {points.map(point => <option data-x={point.x} data-y={point.y} data-value={point.displayValue} data-state={point.state} selected={point === latest}>{point.period}</option>)}
+          {points.map(point => <option data-x={point.x} data-y={point.y} data-value={point.displayValue} data-state={point.state} data-time={point.time} selected={point === latest}>{point.period}</option>)}
         </select>
       </label>
       <output></output>

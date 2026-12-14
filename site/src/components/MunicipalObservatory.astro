@@ -118,7 +118,7 @@ const anchor = (id: string) => `indicator-${id}`;
     </header>
     <div class="ind-list">{group.indicators.map((id, index) => {
       const model = series.get(id);
-      return model && <StatisticsDetail series={model} anchor={anchor(id)} {downloads} open={index === 0} />;
+      return model && <StatisticsDetail {code} series={model} anchor={anchor(id)} {downloads} open={index === 0} />;
     })}</div>
   </section>)}
 
@@ -132,7 +132,7 @@ const anchor = (id: string) => `indicator-${id}`;
       <StatisticsLinks links={moneyDownloads} label="Descargas de dinero público" />
     </header>
     <p class="obs-note">Deuda viva a cierre de ejercicio · {financeYears.at(0)}–{financeYears.at(-1)} · 135 municipios de Castellón. Origen de los datos: Ministerio de Hacienda.</p>
-    <div class="ind-list">{money.map((model, index) => <StatisticsDetail series={model} anchor={anchor(model.id)} downloads={moneyDownloads} downloadLabel="Descargas de dinero público" open={index === 0} />)}</div>
+    <div class="ind-list">{money.map((model, index) => <StatisticsDetail {code} series={model} anchor={anchor(model.id)} downloads={moneyDownloads} downloadLabel="Descargas de dinero público" open={index === 0} />)}</div>
     <p class="obs-note">Los informes de 2022 a 2024 redondean a miles de euros. Para 2025 se usa el fichero Excel con su mayor precisión. La variación interanual automática requiere igual precisión de origen.</p>
 
     <section class="obs-subcat" aria-labelledby="observatorio-liquidacion">
@@ -142,7 +142,7 @@ const anchor = (id: string) => `indicator-${id}`;
       </header>
       <p class="obs-note">Liquidaciones definitivas del ayuntamiento · CONPREL, Ministerio de Hacienda.</p>
       {liquidation.length > 0
-        ? <div class="ind-list">{liquidation.map(model => <StatisticsDetail series={model} anchor={anchor(model.id)} downloads={liquidationDownloads} downloadLabel="Descargas de liquidaciones" />)}</div>
+        ? <div class="ind-list">{liquidation.map(model => <StatisticsDetail {code} series={model} anchor={anchor(model.id)} downloads={liquidationDownloads} downloadLabel="Descargas de liquidaciones" />)}</div>
         : <p class="obs-note">CONPREL no publica una liquidación de este ayuntamiento en los ejercicios consultados (2022–2024).</p>}
     </section>
 
@@ -169,6 +169,9 @@ const anchor = (id: string) => `indicator-${id}`;
 </section>
 
 <script>
+  import { renderCheck, trustEngine } from '../lib/trust/client';
+  import { checkPoint } from '../lib/trust/model';
+
   // Los enlaces a un indicador despliegan su ficha y llevan el foco a ella.
   function reveal(hash: string): void {
     const target = hash.length > 1 ? document.getElementById(hash.slice(1)) : null;
@@ -189,4 +192,28 @@ const anchor = (id: string) => `indicator-${id}`;
     reveal(hash);
   });
   reveal(window.location.hash);
+
+  // TRUST-01 · La comprobación sigue al periodo que se elige en el explorador de la gráfica, con el motor de
+  // DATA-01 en el navegador: el catálogo solo se descarga al mover la selección tras abrir una comprobación.
+  const fetchJson = async (url: string) => { const r = await fetch(url); return r.status === 404 ? null : r.ok ? r.json() : null; };
+  for (const live of document.querySelectorAll<HTMLElement>('[data-check-live]')) {
+    const select = live.closest('details.ind')?.querySelector<HTMLSelectElement>('[data-explorer] select');
+    if (!select) continue;
+    select.addEventListener('change', () => {
+      const time = Number(select.selectedOptions[0]?.dataset.time);
+      if (!Number.isFinite(time)) return;
+      void (async () => {
+        live.setAttribute('aria-busy', 'true');
+        try {
+          const engine = await trustEngine(fetchJson);
+          await engine.ensure(live.dataset.seriesId!, live.dataset.code!);
+          renderCheck(live, checkPoint(engine.statistics, live.dataset.seriesId!, live.dataset.code!, time));
+        } catch {
+          renderCheck(live, null);
+        } finally {
+          live.removeAttribute('aria-busy');
+        }
+      })();
+    });
+  }
 </script>

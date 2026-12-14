@@ -144,3 +144,8 @@
   font-weight: 500;
 }
 .stat-sources li { padding-block: .5rem; }
+
+/* TRUST-01 · Acceso a la comprobación bajo la cifra. */
+.stat-check-button { min-height: var(--control-md); padding: 0 var(--space-3); border: var(--border-1) solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-default); color: var(--color-accent-hover); font: inherit; font-weight: var(--font-weight-semibold); cursor: pointer; }
+.stat-check-button:focus-visible { outline: var(--border-2) solid var(--color-focus); outline-offset: 2px; }
+.stat-check [data-check-slot] > * + * { margin-top: var(--space-2); }

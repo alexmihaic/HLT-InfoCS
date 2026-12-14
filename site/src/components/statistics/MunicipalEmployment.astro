@@ -22,7 +22,7 @@ const anchor = (id: string) => 'indicator-actividad-' + id;
     <StatisticsLinks links={downloads} label="Descargas de actividad económica y empleo" />
   </header>
   <p class="obs-note">Afiliación, contratos, empresas con sede en el municipio y desglose del paro registrado.</p>
-  <div class="ind-list">{series.map((item, index) => <StatisticsDetail series={item} anchor={anchor(item.id)} {downloads} downloadLabel="Descargas de actividad económica y empleo" open={index === 0} />)}</div>
+  <div class="ind-list">{series.map((item, index) => <StatisticsDetail {code} series={item} anchor={anchor(item.id)} {downloads} downloadLabel="Descargas de actividad económica y empleo" open={index === 0} />)}</div>
   <div class="obs-breakdowns">
     {groups.map(group => <details class="obs-details" id={anchor(group.id)}>
       <summary><span>{group.label}</span> <small>{employmentPeriod(group.last)}</small></summary>

@@ -53,6 +53,8 @@ export interface Provenance {
   /** Fecha en que InfoCs consultó la fuente (ISO). */
   /** Fecha de consulta acreditada por la fuente (`checked_at`). Null cuando no consta; nunca se sustituye por la fecha del fichero. */
   consultedAt: string | null;
+  /** Alcance de esa fecha: `fichero` la acredita el fichero que contiene la observación; `coleccion` es la fecha del conjunto consultado, no de la observación concreta. */
+  consultedScope?: 'fichero' | 'coleccion';
   /** Fecha de conservación del fichero local, distinta de la consulta acreditada. Solo informativa. */
   preservedAt?: string | null;
   publishedAt: string | null;
