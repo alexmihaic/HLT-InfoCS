@@ -1,30 +1,65 @@
 import { comparisonUrl, defaultTowns } from './comparison';
 import { atlasBands, atlasClass, atlasValue, type AtlasDataset } from './atlas';
 import { statisticsPeriod } from './statistics';
-import { renderCheck, trustEngine } from '../trust/client';
+import { renderCheck, renderCheckStatus, trustEngine } from '../trust/client';
 import { checkValue as check } from '../trust/model';
 
-/** TRUST-01 · Comprobación del municipio seleccionado; el motor de DATA-01 solo se carga al pedirse. */
-const checkOpen = document.querySelector<HTMLButtonElement>('[data-check-open]')!;
+/** TRUST-01 · Comprobación del municipio seleccionado. El motor de DATA-01 solo se carga al pedirse y la
+ * respuesta se descarta si la selección (indicador, periodo o municipio) cambia mientras se descarga. */
+const checkButton = document.querySelector<HTMLButtonElement>('[data-check-open]')!;
 const checkSlot = document.querySelector<HTMLElement>('[data-check-slot]')!;
 const fetchJson = async (url: string) => { const r = await fetch(url); return r.status === 404 ? null : r.ok ? r.json() : null; };
-let checkRequest = 0;
-checkOpen.addEventListener('click', async () => {
+const checkPending = 'Comprobando la procedencia de esta cifra…';
+let checkRequest = 0;      // invalida respuestas obsoletas
+let checkShown = false;    // la comprobación sigue desplegada y debe corresponder a la selección activa
+let datasetLoading = false; // el indicador o su periodo se están cargando
+
+function hideCheck(): void {
+  checkSlot.hidden = true;
+  checkSlot.replaceChildren();
+  checkSlot.removeAttribute('aria-busy');
+  checkButton.setAttribute('aria-expanded', 'false');
+}
+
+async function runCheck(): Promise<void> {
   const code = selected;
-  const period = dataset.periods[currentPeriod];
+  if (!code || datasetLoading) return;
   const id = dataset.id;
+  const period = dataset.periods[currentPeriod];
   const ticket = ++checkRequest;
+  checkShown = true;
+  checkButton.setAttribute('aria-expanded', 'true');
   checkSlot.hidden = false;
   checkSlot.setAttribute('aria-busy', 'true');
+  renderCheckStatus(checkSlot, checkPending);
   try {
     const engine = await trustEngine(fetchJson);
-    await engine.ensure(id, code!);
-    if (ticket === checkRequest) renderCheck(checkSlot, check(engine.statistics, id, code!, period));
+    await engine.ensure(id, code);
+    // Si cambió la selección durante la descarga, no se muestra nada de la anterior.
+    if (ticket !== checkRequest || datasetLoading || dataset.id !== id || dataset.periods[currentPeriod] !== period || selected !== code) return;
+    renderCheck(checkSlot, check(engine.statistics, id, code, period));
   } catch {
-    if (ticket === checkRequest) renderCheck(checkSlot, null);
+    if (ticket === checkRequest) renderCheckStatus(checkSlot, 'No se ha podido comprobar la procedencia de esta cifra.');
   } finally {
     if (ticket === checkRequest) checkSlot.removeAttribute('aria-busy');
   }
+}
+
+/** La selección activa cambió: se invalida lo mostrado. Con `loading` se deja el estado de carga y la recarga
+ * la completa quien termina la carga; sin él, se recarga aquí mismo si sigue desplegada. */
+function checkSelectionChanged(loading: boolean): void {
+  checkRequest++;
+  if (!checkShown) { hideCheck(); return; }
+  if (loading) {
+    checkSlot.hidden = false;
+    checkSlot.setAttribute('aria-busy', 'true');
+    renderCheckStatus(checkSlot, checkPending);
+  } else void runCheck();
+}
+
+checkButton.addEventListener('click', () => {
+  if (checkShown) { checkShown = false; checkRequest++; hideCheck(); return; }
+  void runCheck();
 });
 
 const root = document.querySelector<HTMLElement>('[data-atlas]')!;
@@ -105,7 +140,8 @@ function updateSelection() {
   link.hidden = false;
   select('selected-prompt').hidden = true;
   select('selected-data').hidden = false;
-  checkOpen.hidden = false;
+  checkButton.hidden = false;
+  checkButton.disabled = datasetLoading;
   select<SVGUseElement>('outline').setAttribute('href', '#atlas-ine-' + town.code);
 }
 
@@ -163,6 +199,10 @@ function showIndicators(id?: string) {
 async function changeIndicator(preferredPeriod = dataset.periods[currentPeriod], share = true) {
   const id = indicator.value;
   const token = ++request;
+  // Mientras carga no se puede comprobar el indicador anterior.
+  datasetLoading = true;
+  checkButton.disabled = true;
+  checkSelectionChanged(true);
   select('load-error').hidden = true;
   select('legend-bands').setAttribute('aria-busy', 'true');
   try {
@@ -186,7 +226,12 @@ async function changeIndicator(preferredPeriod = dataset.periods[currentPeriod],
     select('load-error').hidden = false;
     set('load-error', 'No se ha podido cargar el indicador. Se mantiene la vista anterior.');
   } finally {
-    if (token === request) select('legend-bands').removeAttribute('aria-busy');
+    if (token === request) {
+      datasetLoading = false;
+      checkButton.disabled = false;
+      select('legend-bands').removeAttribute('aria-busy');
+      if (checkShown) void runCheck();
+    }
   }
 }
 
@@ -196,6 +241,7 @@ period.addEventListener('change', () => {
   currentPeriod = dataset.periods.indexOf(period.value);
   showPeriod();
   updateUrl();
+  checkSelectionChanged(datasetLoading);
 });
 
 const width = Number(svg.dataset.width);
@@ -242,6 +288,7 @@ function locate(code: string, center: boolean, share = true) {
     adjustZoom(Math.max(zoom, 2.4), centerX, centerY);
   }
   if (share) updateUrl();
+  checkSelectionChanged(datasetLoading);
 }
 
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();

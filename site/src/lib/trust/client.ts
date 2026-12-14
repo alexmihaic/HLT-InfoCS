@@ -44,6 +44,12 @@ function facts(parent: HTMLElement, items: readonly TrustFact[]): void {
   }
 }
 
+/** Estado no definitivo del bloque de comprobación (carga o fallo), sin mostrar ninguna cifra. */
+export function renderCheckStatus(container: HTMLElement, message: string): void {
+  container.replaceChildren();
+  h('p', 'check-status', message, container);
+}
+
 /** Sustituye el contenido de `container` por la comprobación. */
 export function renderCheck(container: HTMLElement, check: FigureCheck | null): void {
   container.replaceChildren();

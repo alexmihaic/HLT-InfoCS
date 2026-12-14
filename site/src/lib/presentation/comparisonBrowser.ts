@@ -5,24 +5,58 @@ import {
 } from './comparison';
 import { drawComparisonHistory, lineSample, node } from './comparisonChart';
 import { statisticsPeriod } from './statistics';
-import { renderCheck, trustEngine } from '../trust/client';
+import { renderCheck, renderCheckStatus, trustEngine } from '../trust/client';
 import { checkValue as check } from '../trust/model';
 
-/** TRUST-01 · Comprobación de un valor individual con el motor de DATA-01 cargado solo al pedirse. */
+/** TRUST-01 · Comprobación de un valor individual. El motor de DATA-01 se carga solo al pedirse y la respuesta
+ * se descarta si el indicador, el periodo o los municipios cambian mientras se descarga. */
 const fetchJson = async (url: string) => { const r = await fetch(url); return r.status === 404 ? null : r.ok ? r.json() : null; };
 const checkPanel = document.querySelector<HTMLElement>('[data-check-panel]')!;
-async function checkValueOf(code: string) {
+const checkPending = 'Comprobando la procedencia de esta cifra…';
+let checkRequest = 0;       // invalida respuestas obsoletas
+let checkedCode: string | null = null; // municipio cuya comprobación sigue el usuario
+let checkLoading = false;   // el indicador o su periodo se están cargando
+
+function hideCheck(): void {
+  checkPanel.hidden = true;
+  checkPanel.replaceChildren();
+  checkPanel.removeAttribute('aria-busy');
+}
+
+async function runCheck(code: string): Promise<void> {
+  const id = data.id;
+  const period = activePeriod;
+  const ticket = ++checkRequest;
+  checkedCode = code;
   checkPanel.hidden = false;
   checkPanel.setAttribute('aria-busy', 'true');
+  renderCheckStatus(checkPanel, checkPending);
   try {
     const engine = await trustEngine(fetchJson);
-    await engine.ensure(data.id, code);
-    renderCheck(checkPanel, check(engine.statistics, data.id, code, activePeriod));
+    await engine.ensure(id, code);
+    // Si cambió la selección durante la descarga, no se muestra nada de la anterior.
+    if (ticket !== checkRequest || checkLoading || data.id !== id || activePeriod !== period || !codes.includes(code)) return;
+    renderCheck(checkPanel, check(engine.statistics, id, code, period));
   } catch {
-    renderCheck(checkPanel, null);
+    if (ticket === checkRequest) renderCheckStatus(checkPanel, 'No se ha podido comprobar la procedencia de esta cifra.');
   } finally {
-    checkPanel.removeAttribute('aria-busy');
+    if (ticket === checkRequest) checkPanel.removeAttribute('aria-busy');
   }
+}
+
+/** La selección activa cambió: se descarta lo obsoleto y se recarga si el municipio comprobado sigue en la
+ * comparación. Con `loading` se deja el estado de carga y la recarga la completa quien termina la carga. */
+function syncCheck(loading = checkLoading): void {
+  checkRequest++;
+  if (!checkedCode) { hideCheck(); return; }
+  if (!codes.includes(checkedCode)) { checkedCode = null; hideCheck(); return; }
+  if (loading) {
+    checkPanel.hidden = false;
+    checkPanel.setAttribute('aria-busy', 'true');
+    renderCheckStatus(checkPanel, checkPending);
+    return;
+  }
+  void runCheck(checkedCode);
 }
 const root = document.querySelector<HTMLElement>('[data-comparison]')!;
 const field = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>('[data-' + key + ']')!;
@@ -92,8 +126,6 @@ function townCell(town: SelectedComparisonTown) {
 }
 
 function drawCurrent(index: number, selected: SelectedComparisonTown[]) {
-  checkPanel.hidden = true;
-  checkPanel.replaceChildren();
   const cells = selected.map(town => data.rows[town.code][index]);
   const values = cells.flatMap(cell => {
     const value = chartValue(cell);
@@ -113,7 +145,7 @@ function drawCurrent(index: number, selected: SelectedComparisonTown[]) {
     const action = node('td');
     const button = node('button', 'Comprobar esta cifra', 'stat-check-button');
     button.type = 'button';
-    button.addEventListener('click', () => void checkValueOf(town.code));
+    button.addEventListener('click', () => void runCheck(town.code));
     action.append(button);
     row.append(townCell(town), node('td', readout), node('td', cell[1]), action);
     currentRows.push(row);
@@ -203,6 +235,14 @@ function showPeriods(preferred: string) {
 async function changeIndicator(preferred = activePeriod, share = true) {
   const id = indicator.value;
   const ticket = ++request;
+  // Mientras carga no se puede comprobar el indicador anterior.
+  checkLoading = true;
+  checkRequest++;
+  if (checkedCode) {
+    checkPanel.hidden = false;
+    checkPanel.setAttribute('aria-busy', 'true');
+    renderCheckStatus(checkPanel, checkPending);
+  }
   field('load-error').hidden = true;
   field('results').setAttribute('aria-busy', 'true');
   try {
@@ -225,7 +265,11 @@ async function changeIndicator(preferred = activePeriod, share = true) {
     field('load-error').hidden = false;
     set('load-error', 'No se ha podido cargar el indicador. Se mantiene la comparación anterior.');
   } finally {
-    if (ticket === request) field('results').removeAttribute('aria-busy');
+    if (ticket === request) {
+      checkLoading = false;
+      field('results').removeAttribute('aria-busy');
+      syncCheck(false);
+    }
   }
 }
 
@@ -233,6 +277,7 @@ function updateTowns() {
   renderSelection();
   draw();
   shareSelection();
+  syncCheck();
 }
 
 form.addEventListener('submit', event => {
@@ -279,6 +324,7 @@ period.addEventListener('change', () => {
   activePeriod = period.value;
   shareSelection();
   draw();
+  syncCheck();
 });
 
 field('history-details').addEventListener('toggle', drawHistoricalTable);
