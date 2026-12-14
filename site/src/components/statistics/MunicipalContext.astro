@@ -106,15 +106,22 @@ const townName = (name: string) => name.split('/')[0];
               {target.band && <p>Fuera del tramo: {statistics.municipalities.length - groupTotal - unclassified.length} municipios. Sin padrón válido en {year}: {unclassified.length}{unclassified.length ? <> ({unclassified.map((town, i) => <>{i > 0 && ', '}<a href={`/municipios/${town.code}/`}>{townName(town.name)}</a></>)})</> : ''}.</p>}
               <CheckFigure check={checkValue(statistics, def.id, code, period)} />
               {(comparable.length > 0 || excluded.length > 0) && <ul class="context-members" aria-label="Otros municipios del tramo">
-                {[...comparable, ...excluded].map(town => <li>
-                  <a href={`/municipios/${town.code}/#municipio-en-contexto`}>{townName(town.name)}</a>
-                  <span>{number(town.population!)} hab. · {town.reason ? `Excluido: ${town.reason}` : fmt(town.observation!.value!)}
-                    {town.numerator !== null && <> · gasto liquidado: {number(town.numerator, 2)} €</>}</span>
-                  <span class="context-exports">
-                    {municipalEvidence(def, town.code) && <a href={municipalEvidence(def, town.code)!} aria-label={`Serie JSON de ${townName(town.name)}`}>Serie JSON</a>}
-                    {def.id !== 'poblacion' && <a href={municipalEvidence(population, town.code)!} aria-label={`Padrón JSON de ${townName(town.name)}`}>Padrón JSON</a>}
-                  </span>
-                </li>)}
+                {[...comparable, ...excluded].map(town => {
+                  const series = municipalEvidence(def, town.code, town.observation);
+                  const padron = municipalEvidence(population, town.code);
+                  return <li>
+                    <a href={`/municipios/${town.code}/#municipio-en-contexto`}>{townName(town.name)}</a>
+                    <span>{number(town.population!)} hab. · {town.reason ? `Excluido: ${town.reason}` : fmt(town.observation!.value!)}
+                      {town.numerator !== null && <> · gasto liquidado: {number(town.numerator, 2)} €</>}</span>
+                    <span class="context-exports">
+                      {series ? <a href={series} aria-label={`Serie JSON de ${townName(town.name)}`}>Serie JSON</a>
+                        : <span class="context-muted">Sin descarga municipal</span>}
+                      {def.id !== 'poblacion' && (padron
+                        ? <a href={padron} aria-label={`Padrón JSON de ${townName(town.name)}`}>Padrón JSON</a>
+                        : <span class="context-muted">Sin padrón descargable</span>)}
+                    </span>
+                  </li>;
+                })}
               </ul>}
             </details>
           </div>

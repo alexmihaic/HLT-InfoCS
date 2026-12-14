@@ -28,7 +28,7 @@ export interface SourceMeta {
   dates?: { consultedAt: string | null; preservedAt: string | null };
 }
 
-const municipal = (path: string): Distribution[] => [{ id: path, label: 'Descarga municipal', path: `/municipios/{ine}/observatorio/${path}.`, formats: ['json', 'csv'] }];
+const municipal = (path: string, conditional = false): Distribution[] => [{ id: path, label: 'Descarga municipal', path: `/municipios/{ine}/observatorio/${path}.`, formats: ['json', 'csv'], ...(conditional ? { conditional } : {}) }];
 const withAtlas = (id: string, base: Distribution[], atlas: ReadonlySet<string>): Distribution[] => atlas.has(id)
   ? [...base, { id: 'atlas', label: 'Atlas y Comparador', path: `/atlas/datos/${id}.json`, formats: ['json'] }] : base;
 
@@ -167,7 +167,7 @@ export function loadSources(atlasIds: ReadonlySet<string>, intervals: ReadonlyMa
     meta.set(spec.id, { family: 'liquidaciones-conprel', name: spec.name, unit: spec.unit, digits: 2, organization: 'Ministerio de Hacienda · CONPREL',
       sourceUrl: liquidationMethod, interval: 12,
       note: 'Liquidación definitiva del presupuesto del ayuntamiento.' + (spec.derived ? ' Cálculo de InfoCs: obligaciones reconocidas netas divididas por el padrón a 1 de enero del ejercicio.' : ''),
-      distributions: withAtlas(spec.id, municipal(money + 'liquidacion'), atlasIds) });
+      distributions: withAtlas(spec.id, municipal(money + 'liquidacion', true), atlasIds) });
     readers.set(spec.id, code => fromLiquidation(code, spec.id, liquidationOf(code), liquidationEdition, liquidationYears));
   }
 
@@ -196,7 +196,7 @@ export function loadSources(atlasIds: ReadonlySet<string>, intervals: ReadonlyMa
     meta.set(id, { family: 'gasto-funcional-conprel', name: `Gasto liquidado · área ${code}: ${nice}`, unit: '€', digits: 2,
       organization: 'Ministerio de Hacienda · CONPREL', sourceUrl: liquidationMethod, interval: 12,
       note: 'Importe liquidado por área de gasto de la clasificación por programas. Un área ausente del desglose no se interpreta como cero.',
-      distributions: municipal(money + 'gasto-funcional') });
+      distributions: municipal(money + 'gasto-funcional', true) });
     readers.set(id, ine => fromFunctional(ine, id, code, functionalOf(ine), functionalEdition, liquidationYears));
   }
 

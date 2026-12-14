@@ -85,8 +85,11 @@ function subject(def: IndicatorDef, o: Observation, role: string | null, derivat
     ...(!p.sha256 ? ['la huella SHA-256'] : []), ...(!p.edition ? ['la edición'] : []),
   ];
   // Las distribuciones de InfoCs son exportaciones generadas a partir del original, no distribuciones oficiales de la fuente.
+  // Una distribución condicional (p. ej. la liquidación CONPREL) no existe para un municipio que la fuente no publica: se explica sin enlazar.
   const exports = def.distributions.map(d => fact(`Distribución de InfoCs · ${d.label}`, d.formats.join(', ').toUpperCase(),
-    { href: distributionJson(d.path, o.municipality) }));
+    d.conditional && o.availability === 'sin_fila'
+      ? { note: 'La fuente no publica este municipio: InfoCs no genera esta descarga.' }
+      : { href: distributionJson(d.path, o.municipality) }));
   return {
     role, municipality: { code: o.municipality, name: '' }, period: statisticsPeriod(o.period), periodKey: o.period,
     value: described.text, raw: o.raw && !(o.value !== null && [String(o.value), formatValue(o.value, def, ''), formatValue(o.value, def).split(' ')[0]].includes(String(o.raw))) && !described.text.includes(o.raw) ? o.raw : null,
@@ -117,10 +120,14 @@ function subject(def: IndicatorDef, o: Observation, role: string | null, derivat
 // La plantilla municipal acaba en punto («…/series.»); la del Atlas ya incluye «.json».
 const distributionJson = (path: string, code: string) => path.replace('{ine}', code) + (path.endsWith('.') ? 'json' : '');
 
-/** Evidencia compacta por integrante de un cálculo con muchos municipios (CONTEXT-01). */
-export function municipalEvidence(def: IndicatorDef, code: string): string | null {
+/** Evidencia compacta por integrante de un cálculo con muchos municipios (CONTEXT-01). Devuelve null cuando la
+ * distribución es condicional y la observación acredita que la fuente no publica ese municipio: nunca se enlaza
+ * una ruta que no se genera. */
+export function municipalEvidence(def: IndicatorDef, code: string, observation: Observation | null = null): string | null {
   const distribution = def.distributions.find(d => d.path.includes('{ine}') && d.formats.includes('json'));
-  return distribution ? distributionJson(distribution.path, code) : null;
+  if (!distribution) return null;
+  if (distribution.conditional && (!observation || observation.availability === 'sin_fila')) return null;
+  return distributionJson(distribution.path, code);
 }
 
 function linksFor(def: IndicatorDef, codes: readonly string[], period: string | null): { label: string; href: string }[] {

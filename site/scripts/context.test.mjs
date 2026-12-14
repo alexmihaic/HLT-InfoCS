@@ -5,6 +5,7 @@ import { installViteImports } from './ts-loader.mjs';
 installViteImports();
 const { statistics: s } = await import('../src/lib/catalog/index.ts');
 const { municipalHistory, municipalPeers, bands, minPeers, contextIndicators } = await import('../src/lib/context/municipal.ts');
+const { municipalEvidence } = await import('../src/lib/trust/model.ts');
 
 const town = name => { const r = s.resolveMunicipality(name); assert.ok(r.ok, name); return r.data.municipality.code; };
 const data = result => { assert.ok(result.ok, result.ok ? '' : result.issue.message); return result.data; };
@@ -175,4 +176,37 @@ test('municipalPeers: rango incluye min y max de comparables', () => {
   assert.ok(peers.range !== null);
   assert.equal(peers.range[0], values[0]);
   assert.equal(peers.range[1], values[values.length - 1]);
+});
+
+test('la liquidacion CONPREL se declara distribucion condicional (misma regla que su ruta)', () => {
+  assert.equal(gastoHab.distributions.find(d => d.path.includes('{ine}'))?.conditional, true);
+  assert.equal(s.getIndicator('gastos-liquidados').distributions.find(d => d.path.includes('{ine}'))?.conditional, true);
+  assert.ok(!poblacion.distributions.find(d => d.path.includes('{ine}'))?.conditional);
+});
+
+test('municipalEvidence: un municipio sin distribucion CONPREL no genera enlace roto', () => {
+  // Forcall (12061) es el unico municipio de Castellon sin liquidacion CONPREL publicada.
+  const forcall = s.observation('gasto-por-habitante', '12061', gastoHab.coverage.latestPeriod);
+  assert.ok(forcall.ok);
+  assert.equal(forcall.data.availability, 'sin_fila');
+  assert.equal(municipalEvidence(gastoHab, '12061', forcall.data), null);
+  // Con liquidacion publicada, la evidencia apunta a su propio fichero.
+  const onda = s.observation('gasto-por-habitante', '12084', gastoHab.coverage.latestPeriod);
+  assert.ok(onda.ok);
+  assert.match(municipalEvidence(gastoHab, '12084', onda.data),
+    /\/municipios\/12084\/observatorio\/dinero-publico\/liquidacion\.json$/);
+  // Una distribucion no condicional (series) si se enlaza aunque la fuente no publique al municipio.
+  const paroForcall = s.observation('paro-registrado', '12061', paro.coverage.latestPeriod);
+  assert.ok(paroForcall.ok);
+  assert.ok(municipalEvidence(paro, '12061', paroForcall.data)?.endsWith('/municipios/12061/observatorio/series.json'));
+});
+
+test('municipalPeers: el municipio sin distribucion CONPREL sigue listado con su motivo', () => {
+  const code = town('Ain');
+  const peers = municipalPeers(s, gastoHab, code, gastoHab.coverage.latestPeriod);
+  const forcall = peers.excluded.find(t => t.code === '12061');
+  assert.ok(forcall, 'Forcall aparece entre los excluidos del tramo');
+  assert.ok(forcall.reason && forcall.reason.length > 0, 'conserva el motivo de exclusion');
+  // El componente solo enlaza la evidencia cuando la distribución existe: para Forcall queda sin enlace.
+  assert.equal(municipalEvidence(gastoHab, forcall.code, forcall.observation), null);
 });

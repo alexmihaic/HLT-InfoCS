@@ -100,6 +100,8 @@ export interface Distribution {
   /** Plantilla de ruta con {ine} cuando la distribución es municipal. */
   path: string;
   formats: string[];
+  /** La ruta municipal solo se genera cuando la fuente publica ese municipio (p. ej. la liquidación CONPREL). */
+  conditional?: boolean;
 }
 
 export interface Comparability {
