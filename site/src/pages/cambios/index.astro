@@ -4,7 +4,7 @@ import ChangeRecordEntry from '../../components/ChangeRecordEntry.astro';
 import EmptyState from '../../components/EmptyState.astro';
 import { loadPortalData } from '../../lib/data';
 import { changeItems } from '../../lib/presentation/changes';
-import { FOLLOW_PAGE, INCORPORATIONS_FEED, UPDATES_FEED } from '../../lib/presentation/followPaths';
+import { FOLLOW_PAGE, INCORPORATIONS_FEED, STATISTICS_FEED, UPDATES_FEED } from '../../lib/presentation/followPaths';
 import { municipalities } from '../../lib/data/municipalities';
 import { statisticalBaselines, statisticalGroupPath, statisticalGroups } from '../../lib/statisticalChanges/history';
 import { changeLabels } from '../../lib/statisticalChanges/model';
@@ -20,7 +20,7 @@ const categories = [...new Set([...items.map(item => item.category), ...indicato
 ---
 
 <BaseLayout editorial title="Cambios en Castellón" description="Novedades administrativas y cambios entre ediciones estadísticas publicadas en InfoCs." currentPage="changes"
-  feeds={[{ href: INCORPORATIONS_FEED, title: 'InfoCS · Incorporaciones' }, { href: UPDATES_FEED, title: 'InfoCS · Cambios observados' }]}>
+  feeds={[{ href: STATISTICS_FEED, title: 'InfoCS · Novedades estadísticas' }, { href: INCORPORATIONS_FEED, title: 'InfoCS · Incorporaciones' }, { href: UPDATES_FEED, title: 'InfoCS · Cambios observados' }]}>
   <article data-follow-changes>
   <section class="page-intro" aria-labelledby="page-title">
     <p class="eyebrow">Historial público</p>
@@ -57,7 +57,10 @@ const categories = [...new Set([...items.map(item => item.category), ...indicato
   </div>
   <section id="estadisticas" class="page-section" aria-labelledby="stat-change-title" data-change-section="estadisticas">
     <div class="section-heading"><h2 id="stat-change-title">Novedades estadísticas</h2></div>
-    <p class="fact-note">{statisticalBaselines.length > 0 && `El historial empieza el ${formatPortalDate(statisticalBaselines[0].incorporatedAt)}. `}Cada entrada agrupa los municipios de un indicador, periodo y edición publicada.</p>
+    <p class="fact-note">{statisticalBaselines.length > 0 && `El historial empieza el ${formatPortalDate(statisticalBaselines[0].incorporatedAt)}. `}Cada entrada agrupa los municipios de un indicador, periodo y edición publicada. Cada municipio dispone de su propio canal RSS estadístico en su ficha y en tu seguimiento.</p>
+    <div class="follow-actions follow-change-links">
+      <a href={STATISTICS_FEED} type="application/rss+xml">RSS de novedades estadísticas</a>
+    </div>
     {statisticalGroups.length > 0 && <ol class="change-list">{statisticalGroups.map(group => {
       const { id, def, kind, period, entries, later } = group;
       return <li data-change-observed={later.incorporatedAt} data-change-scope="estadisticas" data-change-indicator={def.id}

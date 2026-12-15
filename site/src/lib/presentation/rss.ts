@@ -15,7 +15,7 @@ interface Channel {
 }
 
 const xmlEntities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
-function escapeXml(text: string): string {
+export function escapeXml(text: string): string {
   return Array.from(text, character => {
     const code = character.codePointAt(0)!;
     if (code !== 9 && code !== 10 && code !== 13 &&

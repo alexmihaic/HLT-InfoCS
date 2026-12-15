@@ -2,7 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { loadPortalData } from '../../lib/data';
 import { buildFollowCatalog } from '../../lib/presentation/followCatalog';
-import { FOLLOW_PAGE, INCORPORATIONS_FEED, UPDATES_FEED } from '../../lib/presentation/followPaths';
+import { FOLLOW_PAGE, INCORPORATIONS_FEED, STATISTICS_FEED, UPDATES_FEED } from '../../lib/presentation/followPaths';
 
 const catalog = JSON.stringify(buildFollowCatalog(await loadPortalData())).replace(/</g, '\\u003c');
 ---
@@ -69,10 +69,11 @@ const catalog = JSON.stringify(buildFollowCatalog(await loadPortalData())).repla
 
     <section id="canales-rss" class="page-section follow-panel surface-panel" aria-labelledby="rss-heading">
       <h2 id="rss-heading">Canales RSS</h2>
-      <p>Abre estos enlaces con tu lector RSS. Cada ficha y cada municipio tienen también un canal público propio. Las fechas indican cuándo InfoCS observó el evento.</p>
+      <p>Abre estos enlaces con tu lector RSS. Cada ficha y cada municipio tienen también canales públicos propios, también para sus novedades estadísticas. Las fechas indican cuándo InfoCS observó el evento.</p>
       <div class="follow-actions">
         <a href={INCORPORATIONS_FEED} type="application/rss+xml">Incorporaciones de la provincia</a>
         <a href={UPDATES_FEED} type="application/rss+xml">Cambios observados en la provincia</a>
+        <a href={STATISTICS_FEED} type="application/rss+xml">Novedades estadísticas de la provincia</a>
       </div>
     </section>
 

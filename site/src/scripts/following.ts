@@ -1,5 +1,5 @@
 import type { FollowCatalog, FollowEvent, FollowRecord } from '../lib/presentation/followCatalog';
-import { municipalityFeed, recordFeed } from '../lib/presentation/followPaths';
+import { municipalityFeed, recordFeed, statisticalMunicipalityFeed } from '../lib/presentation/followPaths';
 import { attachChangeFilters } from './changeFilters';
 import {
   FOLLOW_KEY, MAX_BACKUP_BYTES, beginVisit, emptyPreferences, followsRecord, isNewObservation,
@@ -189,6 +189,12 @@ function attachCentral(root: HTMLElement, initial: VisitReference, initialPrefer
           rss.type = 'application/rss+xml';
           rss.setAttribute('aria-label', 'RSS de ' + (record?.title ?? municipality!.name));
           actions.append(rss);
+          if (municipality) {
+            const stats = link('RSS estadístico', statisticalMunicipalityFeed(municipality.code));
+            stats.type = 'application/rss+xml';
+            stats.setAttribute('aria-label', 'RSS de novedades estadísticas de ' + municipality.name);
+            actions.append(stats);
+          }
         }
         const remove = document.createElement('button');
         const name = record?.title ?? municipality?.name ?? 'elemento guardado';

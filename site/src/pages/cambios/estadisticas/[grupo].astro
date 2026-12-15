@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import CheckFigure from '../../../components/statistics/CheckFigure.astro';
+import { STATISTICS_FEED, statisticalMunicipalityFeed } from '../../../lib/presentation/followPaths';
 import { statisticalChangesPath, statisticalGroups } from '../../../lib/statisticalChanges/history';
 import { changeLabels, type ChangeObservation } from '../../../lib/statisticalChanges/model';
 import { statisticsPeriod } from '../../../lib/presentation/statistics';
@@ -23,7 +24,7 @@ const signed = (value: number, unit: string, digits: number) => new Intl.NumberF
 const atlas = def.distributions.some(distribution => distribution.id === 'atlas');
 const title = def.name + ' · ' + statisticsPeriod(period);
 ---
-<BaseLayout editorial title={title} description="Detalle municipal de un cambio estadístico entre dos ediciones publicadas de InfoCs." currentPage="changes">
+<BaseLayout editorial title={title} description="Detalle municipal de un cambio estadístico entre dos ediciones publicadas de InfoCs." currentPage="changes" feeds={[{ href: STATISTICS_FEED, title: 'InfoCS · Novedades estadísticas' }]}>
   <nav class="breadcrumbs" aria-label="Ruta de navegación"><a href={statisticalChangesPath()}>Cambios estadísticos</a></nav>
   <section class="page-intro" aria-labelledby="page-title">
     <p class="eyebrow">{changeLabels[kind]}</p>
@@ -69,6 +70,7 @@ const title = def.name + ' · ' + statisticsPeriod(period);
           <p class="follow-actions">
             <a href={'/municipios/' + town.code + '/'}>Ficha municipal</a>
             <a href={'/municipios/' + town.code + '/#observatorio' + (def.edition.family === 'actividad-empleo' ? '-actividad-empleo' : '')}>Observatorio municipal</a>
+            <a href={statisticalMunicipalityFeed(town.code)} type="application/rss+xml">RSS estadístico del municipio</a>
             <a href={queryUrl(def.name, short(town.name))}>Buscar el indicador</a>
             {atlas && <a href={'/atlas/?' + new URLSearchParams({ indicador: def.id, municipio: town.code, periodo: period })}>Ver en el Atlas</a>}
           </p>
