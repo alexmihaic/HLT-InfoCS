@@ -1,0 +1,176 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { availabilityLabels } from '../../lib/catalog/types';
+import { CONTRACT, csvColumns, indexResource, openIndicatorIds, ownTransformations, paths, reuseRegistry, rowColumns, sourcesResource } from '../../lib/open/contract';
+import { examples } from '../../lib/open/examples';
+
+const index = indexResource();
+const sources = sourcesResource();
+const states: Record<string, string> = {
+  directo: 'Valor publicado por la fuente.',
+  cero_oficial: 'Cero publicado por la fuente. Es un valor, no una ausencia.',
+  asignado: 'Valor asignado por el INE (promedio de comarca agraria). No es una medición municipal independiente.',
+  estimacion: 'Estimación oficial experimental. No es un recuento.',
+  provisional: 'Dato provisional de la fuente; puede revisarse.',
+  calculado: 'Cálculo de InfoCS a partir de otros indicadores; ver `formula` del indicador.',
+  suprimido: 'Secreto estadístico (por ejemplo «<5»): `value` es null y la cota consta en `bound_op` y `bound_n`. No es cero.',
+  minimo: 'Cota inferior publicada (por ejemplo «>=8»): `value` es null. No es la cifra exacta.',
+  ausente: 'Celda vacía o dato no publicado. No es cero.',
+  sin_fila: 'El municipio no figura en la fuente (por ejemplo, Forcall en CONPREL).',
+  fuera_de_archivo: 'Periodo anterior al archivo conservado para ese municipio.',
+  pendiente: 'Fuente o metodología pendientes.',
+};
+const fields: [string, string, string][] = [
+  ['contract.name, contract.version', 'Obligatorio', 'Todos los recursos JSON.'],
+  ['indicator, name, unit, periods, captures, towns', 'Obligatorio', 'Observaciones de un indicador. `unit` puede ser una cadena vacía.'],
+  ['row_columns', 'Obligatorio', 'Orden de las columnas de cada fila: ' + rowColumns.join(', ') + '.'],
+  ['period', 'Obligatorio', 'Identificador de periodo de DATA-01 (2026, 2026-11, 2025-T4…).'],
+  ['value', 'Anulable', 'null si la disponibilidad no es un valor (suprimido, mínimo, ausente, sin fila).'],
+  ['availability', 'Obligatorio', 'Uno de los estados de la tabla anterior.'],
+  ['bound_op, bound_n', 'Anulables', 'Cota oficial: «<» o «>=» y su número. Solo con suprimido o mínimo.'],
+  ['raw', 'Anulable', 'Marca original de la fuente tal como se publicó.'],
+  ['capture', 'Obligatorio', 'Índice en `captures`: URL del original, huella SHA-256, documentación, fechas de consulta y publicación, edición.'],
+  ['line', 'Anulable', 'Línea o fila en el original, cuando se conserva.'],
+  ['captures[].consulted_at, published_at', 'Anulables', 'Una fecha nula significa que no consta. La fecha de compilación nunca se usa como sustituta.'],
+  ['access, reuse', 'Obligatorios', 'En cada indicador: si sus observaciones se publican y qué condiciones cita el repositorio.'],
+];
+const mcp: [string, string][] = [
+  ['Listar municipios', paths.municipalities],
+  ['Buscar indicadores', paths.indicators + ' (campos name, description, synonyms)'],
+  ['Consultar una observación', CONTRACT.base + '/municipalities/{ine}.json → series[indicator]'],
+  ['Obtener una serie histórica', CONTRACT.base + '/municipalities/{ine}.json o /indicators/{id}/observations.json'],
+  ['Comparar municipios', CONTRACT.base + '/indicators/{id}/observations.json (una descarga, varios municipios)'],
+  ['Consultar procedencia', CONTRACT.base + '/…#captures y ' + paths.sources],
+  ['Consultar novedades', paths.changes + ' y /changes/groups/{grupo}.json'],
+];
+const sampleEvent = '/api/v1/changes/index.json';
+---
+<BaseLayout editorial title="API estadística pública · Desarrolladores" currentPage="sources"
+  description="Datos estadísticos municipales de InfoCS como ficheros JSON y CSV versionados, con su procedencia y condiciones de reutilización.">
+  <nav class="breadcrumbs" aria-label="Ruta de navegación"><a href="/fuentes/">Datos y fuentes</a></nav>
+  <section class="page-intro" aria-labelledby="page-title">
+    <p class="eyebrow">Reutilización</p>
+    <h1 id="page-title">API estadística pública (v1)</h1>
+    <p class="lede">Las estadísticas municipales de InfoCS se publican como ficheros JSON y CSV con un contrato versionado, para aplicaciones, análisis y herramientas automáticas. Cada cifra conserva su estado, su periodo y su origen.</p>
+  </section>
+
+  <section class="page-section" aria-labelledby="que-es">
+    <h2 id="que-es">Qué es y qué no es</h2>
+    <p>Es una <strong>API estática</strong>: el alojamiento distribuye ficheros que se generan al compilar el portal. <strong>No ejecuta consultas dinámicas</strong> en un servidor; filtros, búsquedas y comparaciones se resuelven en el cliente con los datos publicados. Hay {index.counts.municipalities} municipios y {index.counts.indicators} indicadores ({index.counts.indicators_open} con observaciones publicadas).</p>
+    <p>Punto de partida: <a href={paths.index}><code>{paths.index}</code></a>.</p>
+  </section>
+
+  <section class="page-section" aria-labelledby="recursos">
+    <h2 id="recursos">Directorio de recursos</h2>
+    <div class="dev-table" role="region" aria-label="Recursos de la API" tabindex="0"><table>
+      <thead><tr><th scope="col">Recurso</th><th scope="col">Ruta</th><th scope="col">Contenido</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Directorio</th><td><a href={paths.index}><code>/api/v1/index.json</code></a></td><td>Versión del contrato, edición estadística, plantillas de rutas y límites.</td></tr>
+        {index.resources.map(resource => <tr><th scope="row">{resource.id}</th><td><a href={resource.href}><code>{resource.href}</code></a></td><td>{resource.description}</td></tr>)}
+        <tr><th scope="row">Un indicador</th><td><a href={paths.indicator('poblacion')}><code>/api/v1/indicators/{'{indicator}'}.json</code></a></td><td>Definición, periodos, cobertura, rupturas, fórmula, acceso y condiciones citadas.</td></tr>
+        <tr><th scope="row">Observaciones por indicador</th><td><a href={paths.observations('poblacion', 'json')}><code>/api/v1/indicators/{'{indicator}'}/observations.json</code></a> · <a href={paths.observations('poblacion', 'csv')}><code>.csv</code></a></td><td>Los 135 municipios en un fichero (JSON con capturas de procedencia; CSV en formato largo).</td></tr>
+        <tr><th scope="row">Observaciones por municipio</th><td><a href={paths.municipality('12040')}><code>/api/v1/municipalities/{'{ine}'}.json</code></a></td><td>Series redistribuibles del municipio, sus capturas y enlaces a descargas que solo contienen datos habilitados para la API.</td></tr>
+        <tr><th scope="row">Grupo de cambios</th><td><a href={paths.changes}><code>/api/v1/changes/groups/{'{group}'}.json</code></a></td><td>Eventos de un grupo (edición, indicador, periodo y tipo) con procedencia.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="fact-note">Las distribuciones anteriores del portal (<code>/catalogo/indicadores.json</code>, <code>/municipios/…/observatorio/…</code>, <code>/atlas/datos/…</code>) se conservan sin cambios. La API v1 las proyecta con el mismo motor; no es una copia independiente.</p>
+  </section>
+
+  <section class="page-section" aria-labelledby="peticiones">
+    <h2 id="peticiones">Ejemplos de peticiones</h2>
+    <ul>
+      <li><a href={paths.municipalities}>Municipios</a> · <a href={paths.indicators}>indicadores</a> · <a href={paths.sources}>procedencia y reutilización</a></li>
+      <li><a href={paths.observations('poblacion', 'json')}>Población de los 135 municipios</a> (JSON) · <a href={paths.observations('poblacion', 'csv')}>CSV</a></li>
+      <li><a href={paths.observations('paro-registrado', 'json')}>Paro registrado</a>, con supresiones y cotas oficiales</li>
+      <li><a href={paths.municipality('12040')}>Castelló de la Plana</a> · <a href={paths.municipality('12061')}>Forcall</a> (sin cobertura CONPREL)</li>
+      <li><a href={sampleEvent}>Novedades estadísticas</a></li>
+    </ul>
+  </section>
+
+  <section class="page-section" aria-labelledby="codigo">
+    <h2 id="codigo">Ejemplos de consumo</h2>
+    <p>Estos fragmentos se ejecutan en las pruebas del proyecto contra los ficheros publicados. JavaScript usa <code>fetch</code> (navegador o Node con soporte de <code>fetch</code>, en un módulo); Python solo usa la biblioteca estándar.</p>
+    {examples.map(example => <article class="dev-example">
+      <h3>{example.title} <small>({example.language === 'python' ? 'Python' : 'JavaScript'})</small></h3>
+      <p>{example.description}</p>
+      <pre tabindex="0"><code>{example.code}</code></pre>
+    </article>)}
+  </section>
+
+  <section class="page-section" aria-labelledby="estados">
+    <h2 id="estados">Estados estadísticos</h2>
+    <p>Cada observación indica su disponibilidad. Los consumidores no deben convertir ausencias en ceros, cotas en cifras exactas ni valores asignados en mediciones municipales independientes.</p>
+    <div class="dev-table" role="region" aria-label="Estados de disponibilidad" tabindex="0"><table>
+      <thead><tr><th scope="col">Valor de <code>availability</code></th><th scope="col">Significado</th></tr></thead>
+      <tbody>{Object.keys(availabilityLabels).map(state => <tr><th scope="row"><code>{state}</code></th><td>{states[state]}</td></tr>)}</tbody>
+    </table></div>
+  </section>
+
+  <section class="page-section" aria-labelledby="campos">
+    <h2 id="campos">Campos</h2>
+    <div class="dev-table" role="region" aria-label="Campos del contrato" tabindex="0"><table>
+      <thead><tr><th scope="col">Campo</th><th scope="col">Condición</th><th scope="col">Descripción</th></tr></thead>
+      <tbody>{fields.map(([name, kind, text]) => <tr><th scope="row"><code>{name}</code></th><td>{kind}</td><td>{text}</td></tr>)}</tbody>
+    </table></div>
+    <p>El CSV usa coma como separador, sin marca BOM, con las columnas <code>{csvColumns.join(', ')}</code>. Las celdas vacías son nulos. <code>captura</code> es el índice en <code>captures</code> del JSON del mismo indicador.</p>
+    <p>Las rupturas metodológicas (<code>discontinuities</code>), la <code>formula</code> de los cálculos de InfoCS, la <code>cobertura</code> y las unidades se publican en cada indicador. Una variación entre periodos separados por una ruptura no debe calcularse.</p>
+  </section>
+
+  <section class="page-section" aria-labelledby="version">
+    <h2 id="version">Versionado y ediciones</h2>
+    <p>El contrato está en la versión <strong>{CONTRACT.version}</strong> y vive bajo <code>{CONTRACT.base}/</code>. Las rutas y el significado de los campos de la versión 1 no cambian; pueden añadirse campos y recursos. Un cambio incompatible se publicaría en <code>/api/v2/</code>.</p>
+    <p>La <strong>edición estadística</strong> es independiente: cada familia indica su edición y la fecha de consulta acreditada (<code>edition</code> en el directorio). La fecha de incorporación a InfoCS de una novedad (<code>incorporated_at</code>) no es la fecha de publicación oficial, y la fecha de compilación no se publica como dato.</p>
+  </section>
+
+  <section class="page-section" aria-labelledby="procedencia">
+    <h2 id="procedencia">Procedencia y cobertura</h2>
+    <p>Cada fila apunta a una captura del original con su URL, su huella SHA-256 y, cuando constan, las fechas de consulta y publicación. Las cifras calculadas por InfoCS (por habitante) están marcadas como <code>calculado</code> y su fórmula consta en el indicador. La cobertura por periodo y estado está en <code>coverage</code>; un municipio que la fuente no incluye aparece con <code>sin_fila</code>.</p>
+  </section>
+
+  <section class="page-section" aria-labelledby="reutilizacion">
+    <h2 id="reutilizacion">Condiciones de reutilización</h2>
+    <p><strong>Acceso público no significa licencia abierta.</strong> Las condiciones aplicables dependen del conjunto original. InfoCS identifica la base de cada decisión sin sustituir las condiciones oficiales ni conceder derechos adicionales. Cita el origen y, cuando conste, indica la fecha de actualización del original; no la confundas con la de consulta por InfoCS.</p>
+    <div class="dev-table" role="region" aria-label="Condiciones por organismo" tabindex="0"><table>
+      <thead><tr><th scope="col">Organismo</th><th scope="col">Estado</th><th scope="col">Condiciones citadas</th></tr></thead>
+      <tbody>{reuseRegistry.map(entry => <tr>
+        <th scope="row">{entry.organization}</th>
+        <td>{entry.status === 'documentada' ? 'Redistribución acreditada' : 'Redistribución pendiente de acreditar'}{entry.license && ` · ${entry.license}`}</td>
+        <td>{entry.basis}{entry.conditions.length > 0 && <ul>{entry.conditions.map(c => <li><a href={c.url}>{c.label}</a></li>)}</ul>}</td>
+      </tr>)}</tbody>
+    </table></div>
+    {sources.withheld_indicators.length > 0 && <p><strong>Observaciones no redistribuidas.</strong> La API v1 conserva las definiciones de {sources.withheld_indicators.length} indicadores de MIVAU, TGSS y Hacienda (CONPREL), pero no publica sus series ni enlaza distribuciones previas que las contengan. Las rutas anteriores del portal no cambian. No se publican BOP, documentos administrativos originales ni datos personales.</p>}
+    <p><strong>Código y transformaciones de InfoCS.</strong> {ownTransformations.statement}</p>
+  </section>
+
+  <section class="page-section" aria-labelledby="mcp">
+    <h2 id="mcp">Preparada para agentes de solo lectura</h2>
+    <p>La interfaz está pensada para que un futuro servidor MCP de solo lectura la use sin consultas propias. Todavía no existe ese servidor.</p>
+    <div class="dev-table" role="region" aria-label="Operaciones y recursos" tabindex="0"><table>
+      <thead><tr><th scope="col">Operación</th><th scope="col">Recurso</th></tr></thead>
+      <tbody>{mcp.map(([operation, resource]) => <tr><th scope="row">{operation}</th><td>{resource}</td></tr>)}</tbody>
+    </table></div>
+  </section>
+
+  <section class="page-section" aria-labelledby="limites">
+    <h2 id="limites">Limitaciones</h2>
+    <ul>
+      <li>Alojamiento estático: sin consultas dinámicas, sin autenticación y sin paginación ni filtros del servidor.</li>
+      <li>No se promete disponibilidad permanente, plazos de actualización ni cabeceras HTTP concretas, incluidas las de CORS.</li>
+      <li>Los ficheros por indicador pesan entre unos kilobytes y varios cientos; evita descargar el conjunto completo si solo necesitas un indicador o un municipio.</li>
+      <li>La API publica los datos del portal tal cual: no corrige ni completa cifras. La fuente original es la referencia.</li>
+    </ul>
+    <p class="fact-note">{openIndicatorIds.length} indicadores con observaciones · {index.counts.change_events.toLocaleString('es-ES')} eventos en {index.counts.change_groups} grupos de cambios.</p>
+  </section>
+</BaseLayout>
+<style>
+  .dev-table { overflow-x: auto; margin-block: var(--space-3); }
+  .dev-table table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+  .dev-table th, .dev-table td { text-align: start; vertical-align: top; padding: var(--space-2) var(--space-3); border-bottom: var(--border-1) solid var(--divider); }
+  .dev-table td a + a { margin-inline-start: var(--space-3); }
+  .dev-table code, .dev-example code, li code, p code { font-family: var(--font-mono); font-size: 0.9em; overflow-wrap: anywhere; }
+  .dev-example { margin-block: var(--space-4); }
+  .dev-example h3 { margin-bottom: var(--space-1); }
+  .dev-example h3 small { color: var(--text-tertiary); font-weight: var(--font-weight-regular); }
+  .dev-example pre { margin: var(--space-2) 0 0; padding: var(--space-3) var(--space-4); overflow-x: auto; background: var(--surface-default); border: var(--border-1) solid var(--border-strong); border-radius: var(--radius-sm); font-size: var(--text-sm); line-height: 1.5; }
+  .dev-example pre:focus-visible { outline: var(--border-2) solid var(--color-focus); outline-offset: 2px; }
+</style>

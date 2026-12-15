@@ -1,5 +1,5 @@
 import raw from '../../data/statistical-history.jsonl?raw';
-import { catalogIndicators } from '../catalog';
+import { catalogIndicators } from '../catalog/index.ts';
 import { municipalities } from '../data/municipalities';
 import { groupStatisticalChanges, type EditionRef, type StatisticalChange } from './model';
 
