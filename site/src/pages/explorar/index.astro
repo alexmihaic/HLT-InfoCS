@@ -1,0 +1,124 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import geography from '../../data/atlas-municipal.json';
+import { comparisonIndicators } from '../../lib/data/comparison';
+import { municipalities } from '../../lib/data/municipalities';
+import '../../styles/atlas.css';
+import '../../styles/explore.css';
+import '../../styles/trust.css';
+
+const { width, height, credit, license, source } = geography;
+const shapes: Record<string, { d: string; center: number[] }> = geography.features;
+if (Object.keys(shapes).length !== municipalities.length || municipalities.some(({ code }) => !shapes[code])) {
+  throw new Error('La cartografía del atlas no coincide con el catálogo INE.');
+}
+---
+<BaseLayout title="Explorador estadístico" canonicalPath="/explorar/" currentPage="explorer"
+  description="Descubre qué municipios de Castellón cumplen varias condiciones estadísticas a la vez.">
+  <div class="atlas explore" data-explore>
+    <header class="explore-heading">
+      <p class="eyebrow">Explorar · Observatorio territorial</p>
+      <h1>Explorador estadístico</h1>
+      <p class="lede">Combina condiciones sobre los indicadores de InfoCs y descubre qué municipios las cumplen, cuáles no y para cuáles no hay datos suficientes. No genera puntuaciones ni clasificaciones de calidad.</p>
+    </header>
+
+    <noscript><p>El explorador necesita JavaScript. Puedes consultar las cifras en el <a href="/atlas/">Atlas</a> y en las <a href="/municipios/">fichas municipales</a>.</p></noscript>
+    <p class="explore-status" data-status role="status" aria-live="polite">Cargando el explorador…</p>
+
+    <div data-app hidden>
+      <section class="explore-builder" aria-labelledby="explore-builder-title">
+        <div class="explore-builder-head">
+          <h2 id="explore-builder-title">Condiciones</h2>
+          <p class="fact-note">Un municipio aparece como «Cumple» solo si cumple todas las condiciones con datos acreditados.</p>
+        </div>
+        <details class="explore-presets">
+          <summary>Empezar desde un ejemplo</summary>
+          <ul data-presets></ul>
+        </details>
+        <p class="explore-empty-builder" data-empty-builder hidden>Todavía no hay condiciones. Añade una o elige un ejemplo.</p>
+        <ol class="explore-conditions" data-conditions aria-label="Condiciones de la consulta"></ol>
+        <div class="explore-builder-actions">
+          <button type="button" class="explore-button" data-add>Añadir condición</button>
+          <button type="button" class="explore-link" data-reset>Restablecer</button>
+          <span class="fact-note" data-add-note></span>
+        </div>
+      </section>
+
+      <section class="explore-results" data-results hidden aria-labelledby="explore-results-title">
+        <h2 id="explore-results-title">Resultados</h2>
+        <ul class="explore-counts" aria-label="Municipios por resultado">
+          <li class="pass"><strong data-count-pass>0</strong><span>Cumplen todas</span></li>
+          <li class="fail"><strong data-count-fail>0</strong><span>No cumplen alguna</span></li>
+          <li class="unknown"><strong data-count-unknown>0</strong><span>Indeterminados</span></li>
+        </ul>
+        <p class="fact-note" data-coverage></p>
+        <p class="explore-periods" data-periods hidden></p>
+        <details class="explore-reasons" data-reasons-box hidden>
+          <summary>Por qué hay municipios indeterminados</summary>
+          <ul data-reasons></ul>
+        </details>
+
+        <div class="explore-view">
+          <section class="atlas-map explore-map" aria-label="Mapa de resultados">
+            <svg data-map viewBox={`0 0 ${width} ${height}`} xmlns="http://www.w3.org/2000/svg" role="img"
+              aria-label="Mapa de los municipios según su resultado. La tabla contiene los mismos datos.">
+              <defs>
+                <pattern id="atlas-suppressed" patternUnits="userSpaceOnUse" width="6" height="6">
+                  <path class="atlas-pattern-bg" d="M0 0H6V6H0Z"/><path class="atlas-pattern-line" d="M-1 1L1-1M0 6L6 0M5 7L7 5"/>
+                </pattern>
+              </defs>
+              {municipalities.map(({ code, name }) => (
+                <path class="atlas-shape" data-shape={code} data-swatch="missing" d={shapes[code].d} vector-effect="non-scaling-stroke" fill-rule="evenodd"><title>{name}</title></path>
+              ))}
+            </svg>
+            <ul class="explore-legend" aria-label="Leyenda del mapa">
+              <li><span class="atlas-swatch" data-swatch="pass"></span>Cumple todas</li>
+              <li><span class="atlas-swatch" data-swatch="fail"></span>No cumple alguna</li>
+              <li><span class="atlas-swatch" data-swatch="suppressed"></span>Indeterminado</li>
+            </ul>
+            <p class="fact-note">Colores de clasificación del resultado, no una escala de calidad. Cartografía <a href={source}>{credit}</a> · <a href={license}>Licencia</a>.</p>
+          </section>
+
+          <section class="explore-table-block" aria-labelledby="explore-table-title">
+            <div class="explore-table-head">
+              <h3 id="explore-table-title">Tabla de municipios</h3>
+              <fieldset class="explore-filter"><legend class="visually-hidden">Mostrar</legend>
+                <label><input type="radio" name="ver" value="all" data-filter checked /> Todos</label>
+                <label><input type="radio" name="ver" value="pass" data-filter /> Cumplen</label>
+                <label><input type="radio" name="ver" value="fail" data-filter /> No cumplen</label>
+                <label><input type="radio" name="ver" value="unknown" data-filter /> Indeterminados</label>
+              </fieldset>
+              <p class="fact-note" data-shown role="status"></p>
+            </div>
+            <div class="explore-actions">
+              <button type="button" class="explore-button" data-export="csv">Descargar CSV</button>
+              <button type="button" class="explore-button" data-export="json">Descargar JSON</button>
+              <a class="explore-button" data-compare href="/comparador/" hidden>Abrir en el Comparador</a>
+              <span class="fact-note" data-compare-note role="status"></span>
+            </div>
+            <div class="explore-table" role="region" aria-label="Resultados por municipio" tabindex="0">
+              <table data-table><thead><tr></tr></thead><tbody></tbody></table>
+            </div>
+            <p class="empty-state" data-empty hidden></p>
+            <div class="explore-check" data-check hidden tabindex="-1" role="region" aria-label="Comprobación de la cifra" aria-live="polite"></div>
+          </section>
+        </div>
+
+        <details class="obs-details explore-rules">
+          <summary>Cómo se evalúa</summary>
+          <ul>
+            <li>Las condiciones se combinan con «y»: hay que cumplirlas todas. Basta una condición incumplida de manera acreditada para descartar un municipio.</li>
+            <li>Una ausencia, una supresión o un mínimo no se convierten en un valor exacto. Una cota oficial solo decide la condición cuando la demuestra sin ambigüedad (por ejemplo, «&lt;5» cumple «menos de 10»).</li>
+            <li>Las rentas asignadas por el INE, las estimaciones y los datos provisionales no se evalúan: el resultado es indeterminado.</li>
+            <li>Las variaciones usan el periodo equivalente de hace 1, 5 o 10 años y las reglas del catálogo: no se sustituyen periodos ausentes ni se cruzan rupturas. Los porcentajes se redondean a dos decimales antes de comparar.</li>
+            <li>La ordenación es por la columna elegida. InfoCs no calcula puntuaciones globales.</li>
+          </ul>
+        </details>
+      </section>
+    </div>
+    <script type="application/json" id="explore-initial" is:inline set:html={JSON.stringify({ comparable: comparisonIndicators.map(({ id }) => id) })}></script>
+  </div>
+</BaseLayout>
+<script>
+  import '../../lib/explore/client';
+</script>

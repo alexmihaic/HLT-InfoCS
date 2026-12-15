@@ -8,6 +8,7 @@ const { currentPage } = Astro.props;
 
 const explore: readonly { href: string; label: string; note: string; page: PageKey }[] = [
   { href: '/atlas/', label: 'Atlas municipal', note: 'El mapa de los 135 municipios, indicador a indicador', page: 'atlas' },
+  { href: '/explorar/', label: 'Explorador estadístico', note: 'Descubre municipios combinando condiciones estadísticas', page: 'explorer' },
   { href: '/comparador/', label: 'Comparador', note: 'De dos a cuatro municipios en el mismo periodo', page: 'comparator' },
   { href: '/municipios/', label: 'Directorio municipal', note: 'Las fichas y el observatorio de cada municipio', page: 'municipalities' },
 ];
