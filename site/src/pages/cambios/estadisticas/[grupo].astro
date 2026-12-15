@@ -1,0 +1,115 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import CheckFigure from '../../../components/statistics/CheckFigure.astro';
+import { statisticalChangesPath, statisticalGroups } from '../../../lib/statisticalChanges/history';
+import { changeLabels, type ChangeObservation } from '../../../lib/statisticalChanges/model';
+import { statisticsPeriod } from '../../../lib/presentation/statistics';
+import { formatPortalDate, formatPortalDateTime } from '../../../lib/presentation/dates';
+import { describeObservation, formatValue, short } from '../../../lib/query/answer';
+import { checkArchivedObservations, queryUrl } from '../../../lib/trust/model';
+import { availabilityLabels } from '../../../lib/catalog/types';
+import '../../../styles/changes.css';
+
+export function getStaticPaths() {
+  return statisticalGroups.map(group => ({ params: { grupo: group.id }, props: { group } }));
+}
+interface Props { group: (typeof statisticalGroups)[number] }
+const { group } = Astro.props;
+const { def, period, kind, entries, earlier, later } = group;
+const date = (value: string | null | undefined) => value ? formatPortalDate(value) : 'No consta';
+const acquired = (row: ChangeObservation | null) => row?.provenance.consultedScope === 'fichero' ? row.provenance.consultedAt : null;
+const signed = (value: number, unit: string, digits: number) => new Intl.NumberFormat('es-ES',
+  { signDisplay: 'exceptZero', maximumFractionDigits: digits }).format(value) + (unit ? ' ' + unit : '');
+const atlas = def.distributions.some(distribution => distribution.id === 'atlas');
+const title = def.name + ' · ' + statisticsPeriod(period);
+---
+<BaseLayout editorial title={title} description="Detalle municipal de un cambio estadístico entre dos ediciones publicadas de InfoCs." currentPage="changes">
+  <nav class="breadcrumbs" aria-label="Ruta de navegación"><a href={statisticalChangesPath()}>Cambios estadísticos</a></nav>
+  <section class="page-intro" aria-labelledby="page-title">
+    <p class="eyebrow">{changeLabels[kind]}</p>
+    <h1 id="page-title">{def.name}</h1>
+    <p class="lede">Periodo estadístico · {statisticsPeriod(period)}</p>
+    <p class="fact-note">Edición anterior en InfoCs · <a href={earlier.evidence}><time datetime={earlier.incorporatedAt}>{formatPortalDateTime(earlier.incorporatedAt)}</time></a></p>
+    <p class="fact-note">Incorporación a la edición de InfoCs · <a href={later.evidence}><time datetime={later.incorporatedAt}>{formatPortalDateTime(later.incorporatedAt)}</time></a></p>
+  </section>
+  <section class="page-section" aria-labelledby="changed-towns">
+    <div class="section-heading"><h2 id="changed-towns">Municipios</h2><p class="count-note" data-stat-town-count>{entries.length} {entries.length === 1 ? 'municipio' : 'municipios'}</p></div>
+    <p class="empty-state" data-stat-saved-empty hidden>Ninguno de tus municipios guardados figura en este cambio.</p>
+    <form class="change-town-picker" data-change-jump hidden>
+      <label for="stat-town">Ir a un municipio</label>
+      <select id="stat-town" name="municipio"><option value="">Selecciona un municipio</option>{entries.map(({ town }) => <option value={town.code}>{short(town.name)}</option>)}</select>
+      <button class="follow-button" type="submit">Ir</button>
+    </form>
+    <ol class="change-list">{entries.map(({ town, event }) => {
+      const { before, after, variation } = event;
+      const description = (row: ChangeObservation) => describeObservation(row, def).text;
+      const derivation = variation && before ? {
+        summary: 'Diferencia entre los dos valores del mismo periodo en las ediciones de InfoCs.',
+        formula: 'Valor posterior − valor anterior' + (variation.percent === null ? '' : '. Porcentaje = (valor posterior − valor anterior) ÷ |valor anterior| × 100'),
+        inputs: [before, after].map((row, i) => ({ label: i ? 'Valor posterior' : 'Valor anterior',
+          value: description(row), organization: row.provenance.organization })),
+        limitations: variation.percent === null ? ['El valor anterior es cero y la variación porcentual no está definida.'] : [],
+      } : null;
+      return <li id={'municipio-' + town.code} class="change-municipal" data-stat-town={town.code} tabindex="-1">
+        <article class="change-entry">
+          <h3>{short(town.name)}</h3>
+          <dl class="change-values">
+            {[{ label: 'Edición anterior', row: before }, { label: 'Edición posterior', row: after }].map(({ label, row }) =>
+              <div><dt>{label}</dt><dd><strong>{row ? description(row) : 'Sin observación para este periodo'}</strong></dd>
+                {row && <>
+                  <dd class="fact-note">{availabilityLabels[row.availability]}</dd>
+                  <dd>Publicación oficial · {date(row.provenance.publishedAt)}</dd>
+                  <dd>Adquisición del fichero · {date(acquired(row))}</dd>
+                </>}
+              </div>)}
+          </dl>
+          {variation && <p><strong>Variación calculada por InfoCs</strong> · {variation.absolute > 0 ? '+' : ''}{formatValue(variation.absolute, def)}{variation.percent !== null && ' (' + signed(variation.percent, '%', 2) + ')'}</p>}
+          {after.methodology && <p>{after.methodology.description} · <a href={after.methodology.evidence}>Evidencia metodológica</a></p>}
+          {after.coverage && <p><a href={after.coverage.evidence}>Evidencia de cobertura</a></p>}
+          <p class="follow-actions">
+            <a href={'/municipios/' + town.code + '/'}>Ficha municipal</a>
+            <a href={'/municipios/' + town.code + '/#observatorio' + (def.edition.family === 'actividad-empleo' ? '-actividad-empleo' : '')}>Observatorio municipal</a>
+            <a href={queryUrl(def.name, short(town.name))}>Buscar el indicador</a>
+            {atlas && <a href={'/atlas/?' + new URLSearchParams({ indicador: def.id, municipio: town.code, periodo: period })}>Ver en el Atlas</a>}
+          </p>
+          <CheckFigure check={checkArchivedObservations(def, town, before, after, derivation)} />
+        </article>
+      </li>;
+    })}</ol>
+  </section>
+</BaseLayout>
+<script>
+  import { FOLLOW_KEY, parsePreferences } from '../../../lib/presentation/followPreferences';
+
+  const form = document.querySelector<HTMLFormElement>('[data-change-jump]');
+  const select = form?.querySelector('select');
+  if (form && select) {
+    form.hidden = false;
+    if (new URLSearchParams(location.search).get('guardados') === '1') {
+      try {
+        const stored = localStorage.getItem(FOLLOW_KEY);
+        const codes = new Set(stored ? parsePreferences(stored).municipalities : []);
+        const rows = [...document.querySelectorAll<HTMLElement>('[data-stat-town]')];
+        const count = rows.filter(row => {
+          row.hidden = !codes.has(row.dataset.statTown!);
+          return !row.hidden;
+        }).length;
+        for (const option of [...select.options]) {
+          if (option.value && !codes.has(option.value)) option.remove();
+        }
+        document.querySelector('[data-stat-town-count]')!.textContent = count + (count === 1 ? ' municipio guardado' : ' municipios guardados');
+        document.querySelector<HTMLElement>('[data-stat-saved-empty]')!.hidden = count > 0;
+        form.hidden = count === 0;
+      } catch {
+        document.querySelector('[data-stat-town-count]')!.textContent += ' · Seguimiento local no disponible';
+      }
+    }
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const target = document.getElementById('municipio-' + select.value);
+      if (!target) return;
+      window.location.hash = target.id;
+      target.focus();
+    });
+  }
+</script>

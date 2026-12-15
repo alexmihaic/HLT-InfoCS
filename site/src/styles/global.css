@@ -338,9 +338,9 @@ main.shell { min-height: calc(100vh - 12rem); padding-block: var(--space-6) var(
 .change-date { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); }
 .change-date span { color: var(--text-tertiary); }
 .change-description { margin: var(--space-3) 0 var(--space-2); color: var(--text-secondary); }
-.change-entry h2 { max-width: 72ch; margin-bottom: var(--space-2); font-size: var(--text-base); line-height: var(--leading-snug); }
-.change-entry h2 a { color: var(--text-primary); text-decoration: none; }
-.change-entry h2 a:hover { color: var(--color-accent-hover); text-decoration: underline; }
+.change-entry h3 { max-width: 72ch; margin-bottom: var(--space-2); font-size: var(--text-base); line-height: var(--leading-snug); }
+.change-entry h3 a { color: var(--text-primary); text-decoration: none; }
+.change-entry h3 a:hover { color: var(--color-accent-hover); text-decoration: underline; }
 .change-entry .text-link { display: inline-flex; min-height: var(--control-md); align-items: center; }
 
 /* Methodology and 404 */

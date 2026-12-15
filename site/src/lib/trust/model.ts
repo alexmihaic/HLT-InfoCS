@@ -215,6 +215,13 @@ export function checkValue(stats: Statistics, indicator: string, code: string, p
   return assemble(def, [{ code, name: townName(stats, code) }], [o], [null], derivationOf(stats, o));
 }
 
+/** Dos versiones de una cifra, con la procedencia de cada edición conservada en CHANGE-01. */
+export function checkArchivedObservations(def: IndicatorDef, town: { code: string; name: string },
+  before: Observation | null, after: Observation, derivation: TrustDerivation | null): FigureCheck {
+  return assemble({ ...def, distributions: [] }, [town], before ? [before, after] : [after],
+    before ? ['Edición anterior', 'Edición posterior'] : ['Edición posterior'], derivation);
+}
+
 /** Variación entre dos periodos calculada por InfoCs. Null si el motor no admite el cálculo: no se fuerza. */
 export function checkChange(stats: Statistics, indicator: string, code: string, from: string, to: string): FigureCheck | null {
   const def = stats.getIndicator(indicator);

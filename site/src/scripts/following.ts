@@ -1,5 +1,6 @@
 import type { FollowCatalog, FollowEvent, FollowRecord } from '../lib/presentation/followCatalog';
 import { municipalityFeed, recordFeed } from '../lib/presentation/followPaths';
+import { attachChangeFilters } from './changeFilters';
 import {
   FOLLOW_KEY, MAX_BACKUP_BYTES, beginVisit, emptyPreferences, followsRecord, isNewObservation,
   markVisited, mergePreferences, parsePreferences, serializePreferences, togglePreference,
@@ -9,6 +10,7 @@ import {
 const central = document.querySelector<HTMLElement>('[data-follow-page]');
 const changes = document.querySelector<HTMLElement>('[data-follow-changes]');
 const controls = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-follow-kind]'));
+const changeFilters = changes ? attachChangeFilters(changes) : null;
 
 const dateFormat = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' });
 const formatDate = (time: number | string) => dateFormat.format(new Date(time));
@@ -68,21 +70,19 @@ function attachChangeControls(root: HTMLElement, initial: VisitReference): void 
   const status = root.querySelector<HTMLElement>('[data-visit-status]')!;
   const box = root.querySelector<HTMLInputElement>('[data-change-only]')!;
   const mark = root.querySelector<HTMLButtonElement>('[data-mark-visit]')!;
-  const empty = root.querySelector<HTMLElement>('[data-change-empty]')!;
   const render = () => {
     let count = 0;
     for (const row of rows) {
       const isNew = isNewObservation(row.dataset.changeObserved!, visit.since);
       if (isNew) count++;
-      row.hidden = box.checked && !isNew;
       row.querySelector<HTMLElement>('[data-change-new]')!.hidden = !isNew;
     }
-    const label = count === 1 ? '1 evento observado desde entonces.' : count + ' eventos observados desde entonces.';
+    const label = count === 1 ? '1 novedad desde entonces.' : count + ' novedades desde entonces.';
     status.textContent = describeVisit(visit) + (visit.since === null ? '' : ' ' + label);
     box.disabled = visit.since === null;
     mark.disabled = count === 0;
     if (box.disabled) box.checked = false;
-    empty.hidden = !box.checked || count > 0;
+    changeFilters?.setVisitPredicate(row => !box.checked || isNewObservation(row.dataset.changeObserved!, visit.since));
   };
   root.querySelector<HTMLElement>('[data-change-controls]')!.hidden = false;
   render();
@@ -281,6 +281,7 @@ function attachCentral(root: HTMLElement, initial: VisitReference, initialPrefer
 try {
   const preferences = readPreferences();
   renderControls(preferences);
+  changeFilters?.setSaved(preferences.municipalities);
   for (const button of controls) {
     button.addEventListener('click', () => {
       const kind = button.dataset.followKind as FollowKind;
@@ -306,6 +307,7 @@ try {
     try {
       const current = readPreferences();
       renderControls(current);
+      changeFilters?.setSaved(current.municipalities);
       refresh?.(current);
     } catch {
       // Retain the current view until a valid state is available again.

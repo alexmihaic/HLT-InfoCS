@@ -1,0 +1,32 @@
+.change-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: var(--space-3);
+  margin-block: 1.5rem 1rem;
+  padding: 1rem;
+}
+.change-filters label, .change-town-picker label { font-weight: 600; }
+.change-filters select, .change-town-picker select {
+  display: block;
+  width: 100%;
+  min-height: var(--control-md);
+  margin-top: var(--space-1);
+  padding-inline: var(--space-2);
+  border: var(--border-1) solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--surface-default);
+  color: var(--text-primary);
+  font-weight: 400;
+}
+.change-filters [data-change-results] { grid-column: 1 / -1; margin: 0; }
+.change-filters .follow-button { justify-self: start; }
+.change-entry h3 a { text-decoration: underline; }
+.change-municipal { scroll-margin-top: 5rem; }
+.change-municipal:target .change-entry { outline: 2px solid currentColor; }
+.change-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+.change-values dt { font-weight: 600; margin-bottom: 0.25rem; }
+.change-values dd { margin: 0; }
+.change-town-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block: 1rem; }
+.change-town-picker select { width: auto; max-width: 100%; margin: 0; }
+.change-filters[hidden], .change-town-picker[hidden], .change-list [hidden] { display: none; }

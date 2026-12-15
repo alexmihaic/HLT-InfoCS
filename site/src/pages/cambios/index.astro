@@ -5,39 +5,93 @@ import EmptyState from '../../components/EmptyState.astro';
 import { loadPortalData } from '../../lib/data';
 import { changeItems } from '../../lib/presentation/changes';
 import { FOLLOW_PAGE, INCORPORATIONS_FEED, UPDATES_FEED } from '../../lib/presentation/followPaths';
+import { municipalities } from '../../lib/data/municipalities';
+import { statisticalBaselines, statisticalGroupPath, statisticalGroups } from '../../lib/statisticalChanges/history';
+import { changeLabels } from '../../lib/statisticalChanges/model';
+import { statisticsPeriod } from '../../lib/presentation/statistics';
+import { formatPortalDate, formatPortalDateTime } from '../../lib/presentation/dates';
+import '../../styles/changes.css';
 
 const data = await loadPortalData();
 const items = changeItems(data);
+const indicators = [...new Map(statisticalGroups.map(({ def }) => [def.id, def])).values()]
+  .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+const categories = [...new Set([...items.map(item => item.category), ...indicators.map(def => def.category)])].sort((a, b) => a.localeCompare(b, 'es'));
 ---
 
-<BaseLayout editorial title="Cambios observados" description="Historial de cambios que InfoCs ha observado en publicaciones oficiales." currentPage="changes"
+<BaseLayout editorial title="Cambios en Castellón" description="Novedades administrativas y cambios entre ediciones estadísticas publicadas en InfoCs." currentPage="changes"
   feeds={[{ href: INCORPORATIONS_FEED, title: 'InfoCS · Incorporaciones' }, { href: UPDATES_FEED, title: 'InfoCS · Cambios observados' }]}>
   <article data-follow-changes>
   <section class="page-intro" aria-labelledby="page-title">
     <p class="eyebrow">Historial público</p>
-    <h1 id="page-title">Cambios observados</h1>
-    <p class="lede">Este historial registra cuándo InfoCs incorporó una publicación o detectó cambios en una comprobación posterior. No sustituye las fechas oficiales de cada fuente.</p>
+    <h1 id="page-title">Qué ha cambiado en Castellón</h1>
+    <p class="lede">Consulta novedades administrativas y cambios en las estadísticas publicadas de los municipios.</p>
+    <nav class="follow-actions" aria-label="Secciones de cambios">
+      <a href="/cambios/?ambito=estadisticas#estadisticas">Novedades estadísticas</a>
+      <a href="/cambios/?ambito=administracion#administracion">Novedades administrativas</a>
+      <a href={FOLLOW_PAGE}>Mi seguimiento</a>
+    </nav>
   </section>
 
-  <div class="follow-actions follow-change-links">
-    <a href={FOLLOW_PAGE}>Mi seguimiento</a>
-    <a href={INCORPORATIONS_FEED} type="application/rss+xml">RSS de incorporaciones</a>
-    <a href={UPDATES_FEED} type="application/rss+xml">RSS de actualizaciones</a>
-  </div>
+  <form class="surface-panel change-filters" data-change-filters hidden aria-label="Filtrar cambios">
+    <label>Novedades<select name="ambito"><option value="">Todas</option><option value="estadisticas">Estadísticas</option><option value="administracion">Administrativas</option></select></label>
+    <label>Municipio<select name="municipio"><option value="">Todos</option>{municipalities.map(town => <option value={town.code}>{town.name}</option>)}</select></label>
+    <label>Categoría<select name="categoria"><option value="">Todas</option>{categories.map(category => <option value={category}>{category}</option>)}</select></label>
+    <label>Indicador<select name="indicador"><option value="">Todos</option>{indicators.map(({ id, name }) => <option value={id}>{name}</option>)}</select></label>
+    <label>Tipo de cambio<select name="tipo"><option value="">Todos</option>
+      <optgroup label="Estadísticas">{Object.entries(changeLabels).map(([id, name]) => <option value={id}>{name}</option>)}</optgroup>
+      <optgroup label="Administrativas"><option value="incorporacion">Incorporación administrativa</option><option value="actualizacion">Actualización administrativa</option></optgroup>
+    </select></label>
+    <label class="change-filter-check" data-change-saved hidden><input name="guardados" type="checkbox" /> Solo mis municipios guardados</label>
+    <button class="follow-button" type="reset">Limpiar filtros</button>
+    <p class="fact-note" data-change-results role="status"></p>
+  </form>
+
   <div class="follow-panel surface-panel follow-change-controls" data-change-controls hidden>
     <p data-visit-status role="status"></p>
     <div class="follow-actions">
       <label><input type="checkbox" data-change-only /> Solo desde mi última visita</label>
-      <button type="button" class="follow-button" data-mark-visit>Marcar todas como vistas</button>
+      <button type="button" class="follow-button" data-mark-visit>Marcar todos los cambios como vistos</button>
     </div>
     <p class="fact-note" data-follow-message role="status"></p>
   </div>
-  <p class="fact-note" data-change-empty hidden>No hay más eventos observados en el periodo de esta consulta.</p>
-  <section aria-labelledby="change-list-title">
-    <div class="section-heading"><div><p class="eyebrow">Más reciente primero</p><h2 id="change-list-title">Actividad de InfoCs</h2></div><p class="count-note">{items.length} {items.length === 1 ? 'evento registrado' : 'eventos registrados'}</p></div>
+  <section id="estadisticas" class="page-section" aria-labelledby="stat-change-title" data-change-section="estadisticas">
+    <div class="section-heading"><h2 id="stat-change-title">Novedades estadísticas</h2></div>
+    <p class="fact-note">{statisticalBaselines.length > 0 && `El historial empieza el ${formatPortalDate(statisticalBaselines[0].incorporatedAt)}. `}Cada entrada agrupa los municipios de un indicador, periodo y edición publicada.</p>
+    {statisticalGroups.length > 0 && <ol class="change-list">{statisticalGroups.map(group => {
+      const { id, def, kind, period, entries, later } = group;
+      return <li data-change-observed={later.incorporatedAt} data-change-scope="estadisticas" data-change-indicator={def.id}
+        data-change-codes={entries.map(({ town }) => town.code).join(' ')}
+        data-change-kind={kind} data-change-category={def.category}>
+        <article class="change-entry">
+          <header class="change-entry-header">
+            <div class="record-meta">
+              <span class="change-type">{changeLabels[kind]}</span>
+              <span class="fact-note">{def.category}</span>
+              <span class="follow-new" data-change-new hidden>Desde tu última visita</span>
+            </div>
+            <p class="change-date"><span>Incorporado a InfoCs</span>{' · '}<time datetime={later.incorporatedAt}>{formatPortalDateTime(later.incorporatedAt)}</time></p>
+          </header>
+          <h3><a data-change-detail href={statisticalGroupPath(id)}>{def.name}</a></h3>
+          <p>Periodo estadístico · <strong>{statisticsPeriod(period)}</strong></p>
+          <p class="fact-note" data-change-town-count data-total={entries.length}>{entries.length} {entries.length === 1 ? 'municipio con cambios' : 'municipios con cambios'}</p>
+        </article>
+      </li>;
+    })}</ol>}
+    <p class="empty-state" data-change-empty="estadisticas" hidden={statisticalGroups.length > 0}>No hay novedades estadísticas para esta selección.</p>
+  </section>
+
+  <section id="administracion" class="page-section" aria-labelledby="change-list-title" data-change-section="administracion">
+    <div class="section-heading"><h2 id="change-list-title">Novedades administrativas</h2></div>
+    <p class="fact-note">La fecha indica cuándo InfoCs observó el cambio. Puedes consultar la fecha oficial en la ficha de cada publicación.</p>
+    <div class="follow-actions follow-change-links">
+      <a href={INCORPORATIONS_FEED} type="application/rss+xml">RSS de incorporaciones</a>
+      <a href={UPDATES_FEED} type="application/rss+xml">RSS de actualizaciones</a>
+    </div>
     {items.length > 0
       ? <ol class="change-list">{items.map((item) => <ChangeRecordEntry item={item} />)}</ol>
       : <EmptyState message="Todavía no hay eventos públicos de cambios. La ausencia de eventos no implica que una fuente haya eliminado una publicación." />}
+    {items.length > 0 && <p class="empty-state" data-change-empty="administracion" hidden>No hay novedades administrativas para esta selección. El filtro municipal usa el vínculo acreditado en las fichas.</p>}
   </section>
   </article>
 </BaseLayout>

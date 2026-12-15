@@ -2,6 +2,8 @@ import type { FrontendEvent, FrontendRecord, PortalData } from '../data/types';
 import { encodeRecordId } from '../data';
 import { categoryLabel, eventDescription, sourceLabel } from './labels';
 import { formatPortalDate } from './dates';
+import { municipalityByCode } from '../data/municipalities';
+import { municipalConvocation } from './municipalActivity';
 
 export interface ChangeItemView {
   readonly eventId: string;
@@ -15,6 +17,7 @@ export interface ChangeItemView {
   readonly source: string;
   readonly sourceId: string;
   readonly category: string;
+  readonly municipality: string | null;
 }
 
 function eventOrder(left: FrontendEvent, right: FrontendEvent): number {
@@ -41,6 +44,7 @@ export function changeItems(data: PortalData): readonly ChangeItemView[] {
       source: sourceLabel(record.sourceId, data.sources),
       sourceId: record.sourceId,
       category: categoryLabel(record.category),
+      municipality: municipalConvocation(record, municipalityByCode)?.municipalityCode ?? null,
     };
   });
 }

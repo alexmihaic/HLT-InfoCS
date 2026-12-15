@@ -6,7 +6,8 @@ import type { ChangeItemView } from '../lib/presentation/changes';
 interface Props { item: ChangeItemView }
 const { item } = Astro.props;
 ---
-<li data-change-observed={item.observedAt}>
+<li data-change-observed={item.observedAt} data-change-scope="administracion" data-change-codes={item.municipality ?? ''}
+  data-change-category={item.category} data-change-kind={item.typeLabel === 'Actualización' ? 'actualizacion' : 'incorporacion'}>
   <article class="change-entry">
     <header class="change-entry-header">
       <div class="record-meta">
@@ -18,6 +19,6 @@ const { item } = Astro.props;
       <p class="change-date"><span>Observado por InfoCs</span> <time datetime={item.observedAt}>{item.observedDate}</time></p>
     </header>
     <p class="change-description">{item.description}</p>
-    <h2><a href={item.recordHref}>{item.recordTitle}</a></h2>
+    <h3><a href={item.recordHref}>{item.recordTitle}</a></h3>
   </article>
 </li>

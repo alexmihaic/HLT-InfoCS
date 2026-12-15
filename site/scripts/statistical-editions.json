@@ -1,0 +1,11 @@
+{
+  "deployments": [
+    { "id": "8462332009", "commit": "34429951abd56abc62d45f2074a852f9603adaf6", "incorporatedAt": "2026-12-11T04:30:49Z" },
+    { "id": "8484260455", "commit": "763432cc6ac0c533f1a332b5f9ec58f981cab43f", "incorporatedAt": "2026-12-11T22:00:32Z" },
+    { "id": "8485230396", "commit": "8b720c2a91a4c8c87dc46f29c8fcbec81c1421e0", "incorporatedAt": "2026-12-11T22:51:40Z" }
+  ],
+  "acquisitions": {
+    "fcbe979b7eb4785c487eba4ab05c31be80bd67f9701415ee25346c6aa8e9a5a5": "2026-12-11T22:37:14.933290+00:00"
+  },
+  "annotations": []
+}
