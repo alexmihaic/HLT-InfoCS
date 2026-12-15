@@ -1,0 +1,8 @@
+---
+/** MONEY-01 · Las cuatro lecturas de una categoría; la ficha muestra la que elige el control de modo. */
+import { modeTexts, spendingModes, type SpendingNode } from '../../lib/money/spending';
+
+interface Props { node: Pick<SpendingNode, 'cents' | 'share' | 'perCapita'> }
+const texts = modeTexts(Astro.props.node);
+---
+<span class="spend-fig">{spendingModes.map(mode => <span data-m={mode}>{texts[mode]}</span>)}</span>

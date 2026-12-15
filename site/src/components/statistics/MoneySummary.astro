@@ -1,0 +1,48 @@
+---
+/** MONEY-01 · Resumen económico municipal. Cada cifra conserva su ejercicio, fase y perímetro; no se mezclan fases ni se restan flujos. */
+import { moneySummary } from '../../lib/money/data';
+import { formatEuro } from '../../lib/presentation/municipalFinance';
+import { conprel } from '../../lib/data/municipalFinance';
+
+interface Props { code: string; municipality: string }
+const { code, municipality } = Astro.props;
+const { latest, debt } = moneySummary(code, municipality);
+const euros = (value: number | null) => value === null ? null : formatEuro(value);
+const noLiquidation = 'Sin liquidación CONPREL publicada';
+const phase = latest ? `Liquidación definitiva ${latest.ejercicio} · Ayuntamiento` : noLiquidation;
+const cards = [
+  { id: 'ingresos', label: 'Ingresos liquidados', value: euros(latest?.ingresos_eur ?? null), context: 'Derechos reconocidos netos', phase, anchor: '#observatorio-liquidacion' },
+  { id: 'gastos', label: 'Gastos liquidados', value: euros(latest?.gastos_eur ?? null), context: 'Obligaciones reconocidas netas', phase, anchor: '#observatorio-gasto-funcional' },
+  { id: 'gasto-habitante', label: 'Gasto por habitante', value: euros(latest?.gasto_por_habitante_eur ?? null),
+    context: latest ? 'Cálculo de InfoCs · padrón a 1 de enero de ' + latest.ejercicio : 'Requiere gasto liquidado y padrón del mismo ejercicio',
+    phase: latest && latest.gasto_por_habitante_eur === null && latest.gastos_eur !== null ? 'Sin padrón compatible' : phase, anchor: '#observatorio-liquidacion' },
+  { id: 'deuda', label: 'Deuda viva', value: euros(debt.deuda_eur), context: 'Saldo a 31 de diciembre · Protocolo de Déficit Excesivo',
+    phase: `Ejercicio ${debt.ejercicio} · Ayuntamiento`, anchor: '#indicator-deuda-viva' },
+  { id: 'deuda-habitante', label: 'Deuda viva por habitante', value: euros(debt.deuda_por_habitante_eur),
+    context: 'Cálculo de InfoCs · padrón a 1 de enero de ' + debt.ejercicio, phase: debt.deuda_por_habitante_eur === null ? 'Sin padrón compatible' : `Ejercicio ${debt.ejercicio}`, anchor: '#indicator-deuda-por-habitante' },
+];
+---
+<section class="money-summary" aria-labelledby="money-summary-title" data-money-summary>
+  <h4 id="money-summary-title">Resumen económico</h4>
+  <dl class="money-cards">{cards.map(card => <div class="money-card" data-money={card.id}>
+    <dt>{card.label}</dt>
+    <dd class="money-value">{card.value ?? <span class="money-missing">Sin dato</span>}</dd>
+    <dd class="money-context">{card.context}</dd>
+    <dd class="money-phase"><a href={card.anchor}>{card.phase}</a></dd>
+  </div>)}</dl>
+  <p class="money-note">Los ingresos y los gastos son importes del ejercicio; la deuda viva es un saldo a 31 de diciembre. Son fases distintas y cada cifra conserva su ejercicio.
+    InfoCs no resta ingresos y gastos: sin los ajustes presupuestarios necesarios no equivale al resultado presupuestario, al superávit oficial ni al ahorro municipal.
+    {latest === null && <> CONPREL no publica una liquidación de este ayuntamiento en los ejercicios consultados (<a href={conprel}>CONPREL</a>).</>}</p>
+</section>
+<style>
+  .money-summary { display: grid; gap: var(--space-3); margin-block: var(--space-4); }
+  .money-summary h4 { margin: 0; }
+  .money-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); gap: var(--space-3); margin: 0; }
+  .money-card { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-3) var(--space-4); border: var(--border-1) solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-default); }
+  .money-card dt { color: var(--text-tertiary); font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+  .money-card dd { margin: 0; }
+  .money-value { color: var(--text-primary); font-size: var(--text-lg); font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; }
+  .money-missing { color: var(--text-tertiary); font-size: var(--text-md); }
+  .money-context, .money-phase { color: var(--text-secondary); font-size: var(--text-sm); }
+  .money-note { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); }
+</style>

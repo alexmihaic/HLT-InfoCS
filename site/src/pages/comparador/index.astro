@@ -93,6 +93,27 @@ const categories = [...new Set(comparisonIndicators.map(item => item.category))]
           </details>
         </section>
 
+        <section class="comparison-section" id="gasto-funcional" aria-labelledby="comparison-spending-title" data-spending-compare hidden>
+          <div class="comparison-result-head">
+            <div>
+              <p class="eyebrow">Dinero público · CONPREL</p>
+              <h2 id="comparison-spending-title">Gasto por áreas</h2>
+            </div>
+          </div>
+          <div class="comparison-filters">
+            <label>Ejercicio <select data-spending-year></select></label>
+            <label>Lectura <select data-spending-basis>
+              <option value="percent">Porcentaje del gasto total</option>
+              <option value="capita">Euros por habitante</option>
+              <option value="amount">Importe total</option>
+            </select></label>
+          </div>
+          <p class="comparison-help" data-spending-message role="status"></p>
+          <div class="comparison-table" data-spending-table></div>
+          <p class="comparison-help" data-spending-source></p>
+          <p class="comparison-help">Las diferencias entre porcentajes se expresan en puntos porcentuales. Una comparación no es una valoración: las competencias y los servicios de cada municipio son distintos.</p>
+        </section>
+
         <footer class="comparison-meta">
           <div>
             <p>Fuente <a data-source></a></p>
@@ -114,5 +135,6 @@ const categories = [...new Set(comparisonIndicators.map(item => item.category))]
 </BaseLayout>
 
 <script>
+  import '../../lib/money/comparison';
   import '../../lib/presentation/comparisonBrowser';
 </script>

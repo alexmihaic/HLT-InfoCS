@@ -89,3 +89,7 @@
 }
 
 .comparison :is(.comparison-town, .comparison-selection li, .comparison-legend li) { overflow-wrap: anywhere; min-width: 0; }
+
+/* MONEY-01 · Gasto por áreas: cada columna conserva el color del municipio y una marca inferior. */
+[data-spending-table] th[data-tone] { border-block-end: 3px solid var(--town); }
+[data-spending-table] td, [data-spending-table] th + th { text-align: end; font-variant-numeric: tabular-nums; }

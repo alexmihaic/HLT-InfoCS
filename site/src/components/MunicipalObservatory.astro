@@ -11,6 +11,7 @@ import MunicipalContext from './statistics/MunicipalContext.astro';
 import MunicipalEmployment from './statistics/MunicipalEmployment.astro';
 import MunicipalHousing from './statistics/MunicipalHousing.astro';
 import FunctionalSpending from './statistics/FunctionalSpending.astro';
+import MoneySummary from './statistics/MoneySummary.astro';
 import StatisticsCard from './statistics/StatisticsCard.astro';
 import StatisticsDetail from './statistics/StatisticsDetail.astro';
 import StatisticsLinks from './statistics/StatisticsLinks.astro';
@@ -136,7 +137,8 @@ const anchor = (id: string) => `indicator-${id}`;
       <StatisticsLinks links={moneyDownloads} label="Descargas de dinero público" />
     </header>
     <p class="obs-note">Deuda viva a cierre de ejercicio · {financeYears.at(0)}–{financeYears.at(-1)} · 135 municipios de Castellón. Origen de los datos: Ministerio de Hacienda.</p>
-    <div class="ind-list">{money.map((model, index) => <StatisticsDetail {code} series={model} anchor={anchor(model.id)} downloads={moneyDownloads} downloadLabel="Descargas de dinero público" open={index === 0} />)}</div>
+    <MoneySummary {code} municipality={municipalityByCode.get(code)?.name ?? code} />
+    <div class="ind-list">{money.map(model => <StatisticsDetail {code} series={model} anchor={anchor(model.id)} downloads={moneyDownloads} downloadLabel="Descargas de dinero público" />)}</div>
     <p class="obs-note">Los informes de 2022 a 2024 redondean a miles de euros. Para 2025 se usa el fichero Excel con su mayor precisión. La variación interanual automática requiere igual precisión de origen.</p>
 
     <section class="obs-subcat" aria-labelledby="observatorio-liquidacion">

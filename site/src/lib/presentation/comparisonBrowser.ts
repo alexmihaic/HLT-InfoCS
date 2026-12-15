@@ -273,11 +273,17 @@ async function changeIndicator(preferred = activePeriod, share = true) {
   }
 }
 
+/** MONEY-01: el bloque de gasto por áreas comparte esta selección. */
+function announceTowns() {
+  document.dispatchEvent(new CustomEvent('comparison:towns', { detail: towns() }));
+}
+
 function updateTowns() {
   renderSelection();
   draw();
   shareSelection();
   syncCheck();
+  announceTowns();
 }
 
 form.addEventListener('submit', event => {
@@ -357,4 +363,5 @@ renderSelection();
 field('interface').hidden = false;
 ready = true;
 draw();
+announceTowns();
 if (sharedSpec.id !== data.id) void changeIndicator(params.get('periodo') ?? '', false);
